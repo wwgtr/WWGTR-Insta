@@ -16,6 +16,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import instafel.app.diag.Diag;
 import android.widget.TextView;
 
 import java.io.File;
@@ -67,6 +68,7 @@ public final class FontManager {
         try {
             app = application;
             loadFiles();
+            Diag.note("font.installed", "yes");
             application.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
                 @Override public void onActivityResumed(Activity a) { attach(a); }
                 @Override public void onActivityDestroyed(Activity a) { detach(a); }
@@ -98,6 +100,32 @@ public final class FontManager {
 
     public static boolean hasText() { return textFile != null; }
     public static boolean hasEmoji() { return emojiFile != null; }
+
+
+    /**
+     * Called by patched Instagram code every time it obtains a Typeface (its font repository and
+     * every Typeface.create). Returns the user's font in the same weight and slant, or the original
+     * typeface untouched when no font is set. Never throws.
+     */
+    public static Typeface map(Typeface original) {
+        try {
+            if (original == null || broken || app == null || (textFile == null && emojiFile == null)) return original;
+            synchronized (FontManager.class) {
+                if (mine.contains(original)) return original;
+                Typeface d = derive(original);
+                Diag.hit(d != null && d != original ? "font.mapped" : "font.map_unchanged");
+                return d != null ? d : original;
+            }
+        } catch (Throwable t) {
+            Diag.note("font.error", String.valueOf(t));
+            return original;
+        }
+    }
+
+    public static boolean isBroken() { return broken; }
+    public static boolean isInstalled() { return app != null; }
+    public static String textName() { return textFile == null ? "-" : textFile.getName(); }
+    public static String emojiName() { return emojiFile == null ? "-" : emojiFile.getName(); }
 
     // ---- choosing and resetting -----------------------------------------------------------------
 
@@ -168,7 +196,7 @@ public final class FontManager {
 
     // ---- building the typeface ------------------------------------------------------------------
 
-    private static void rebuild() {
+    private static synchronized void rebuild() {
         loadFiles();
         base = null;
         baseBuilt = false;
@@ -251,7 +279,7 @@ public final class FontManager {
         }
     }
 
-    private static Typeface derive(Typeface original) {
+    private static synchronized Typeface derive(Typeface original) {
         Typeface b = base();
         if (b == null) return null;
         int weight = 400;
@@ -273,6 +301,10 @@ public final class FontManager {
     }
 
     // ---- watching screens -----------------------------------------------------------------------
+
+    private static synchronized boolean isMine(Typeface t) {
+        return mine.contains(t);
+    }
 
     private static void attach(final Activity activity) {
         try {
@@ -324,7 +356,7 @@ public final class FontManager {
 
     private static void apply(TextView tv) {
         Typeface current = tv.getTypeface();
-        if (current != null && mine.contains(current)) return;
+        if (current != null && isMine(current)) return;
         CharSequence text = tv.getText();
         // Icon fonts draw private-use characters; leave those views alone.
         if (text != null && text.length() > 0) {
@@ -332,7 +364,7 @@ public final class FontManager {
             if (c >= 0xE000 && c <= 0xF8FF) return;
         }
         Typeface d = derive(current);
-        if (d != null) tv.setTypeface(d);
+        if (d != null) { tv.setTypeface(d); Diag.hit("font.textview_changed"); }
     }
 
     /** After a reset, give each of our TextViews back a default typeface so Instagram can restyle it. */
@@ -347,7 +379,7 @@ public final class FontManager {
         if (v instanceof TextView) {
             TextView tv = (TextView) v;
             Typeface t = tv.getTypeface();
-            if (t != null && mine.contains(t)) tv.setTypeface(Typeface.DEFAULT, t.getStyle());
+            if (t != null && isMine(t)) tv.setTypeface(Typeface.DEFAULT, t.getStyle());
         }
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;

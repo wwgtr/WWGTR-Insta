@@ -19,6 +19,7 @@ import android.provider.MediaStore;
 import android.widget.Toast;
 
 import instafel.app.R;
+import instafel.app.diag.Diag;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -85,47 +86,118 @@ public final class CallRecorder {
 
     // ---- hooks called from patched Instagram code (must never throw) ---------------------------
 
-    /** The other person's voice, just before it is written to the speaker. */
+    /** The other person's voice from WebRTC's playout thread, just before it is written to the speaker. */
     public static void onPlayout(AudioTrack track, ByteBuffer buffer, int sizeInBytes) {
         try {
+            Diag.hit("call.peer_webrtc_calls");
             if (!isEnabled() || track == null || buffer == null || sizeInBytes <= 0) return;
-            feed(false, buffer, sizeInBytes, track.getSampleRate(), track.getChannelCount());
-        } catch (Throwable ignored) {
-            // Recording is best effort and must never break the call.
+            feed(false, true, toMono(buffer, sizeInBytes, track.getChannelCount()), track.getSampleRate());
+        } catch (Throwable t) {
+            Diag.note("call.error", String.valueOf(t));
+        }
+    }
+
+    /** The other person's voice from Instagram's own call player (AndroidAudioEnhancementHybrid). */
+    public static void onPlayoutHybrid(AudioTrack track, ByteBuffer buffer, int sizeInBytes) {
+        try {
+            Diag.hit("call.peer_hybrid_calls");
+            if (!isEnabled() || track == null || buffer == null || sizeInBytes <= 0) return;
+            feed(false, true, toMono(buffer, sizeInBytes, track.getChannelCount()), track.getSampleRate());
+        } catch (Throwable t) {
+            Diag.note("call.error", String.valueOf(t));
+        }
+    }
+
+    /** Any other AudioTrack.write(ByteBuffer) in the app; used only while a call recording is already running. */
+    public static void onPlayoutAny(AudioTrack track, ByteBuffer buffer, int sizeInBytes) {
+        try {
+            Diag.hit("call.other_calls");
+            if (!isEnabled() || session == null || track == null || buffer == null || sizeInBytes <= 0) return;
+            Diag.hit("call.other_used");
+            feed(false, false, toMono(buffer, sizeInBytes, track.getChannelCount()), track.getSampleRate());
+        } catch (Throwable t) {
+            Diag.note("call.error", String.valueOf(t));
+        }
+    }
+
+    /** AudioTrack.write(byte[], offset, length[, mode]) anywhere in the app. */
+    public static void onPlayoutBytes(AudioTrack track, byte[] data, int offset, int length) {
+        try {
+            Diag.hit("call.other_calls");
+            if (!isEnabled() || session == null || track == null || data == null || length <= 0) return;
+            if (offset < 0 || offset + length > data.length) return;
+            Diag.hit("call.other_used");
+            ByteBuffer bb = ByteBuffer.wrap(data, offset, length).slice();
+            feed(false, false, toMono(bb, length, track.getChannelCount()), track.getSampleRate());
+        } catch (Throwable t) {
+            Diag.note("call.error", String.valueOf(t));
+        }
+    }
+
+    /** AudioTrack.write(short[], offset, length[, mode]) anywhere in the app. */
+    public static void onPlayoutShorts(AudioTrack track, short[] data, int offset, int length) {
+        try {
+            Diag.hit("call.other_calls");
+            if (!isEnabled() || session == null || track == null || data == null || length <= 0) return;
+            if (offset < 0 || offset + length > data.length) return;
+            Diag.hit("call.other_used");
+            short[] part = new short[length];
+            System.arraycopy(data, offset, part, 0, length);
+            int ch = track.getChannelCount();
+            feed(false, false, ch <= 1 ? part : downmix(part, ch), track.getSampleRate());
+        } catch (Throwable t) {
+            Diag.note("call.error", String.valueOf(t));
         }
     }
 
     /** Your microphone, right after it was read. */
     public static void onMic(AudioRecord record, ByteBuffer buffer, int bytesRead) {
         try {
+            Diag.hit("call.mic_calls");
             if (!isEnabled() || record == null || buffer == null || bytesRead <= 0) return;
-            feed(true, buffer, bytesRead, record.getSampleRate(), record.getChannelCount());
-        } catch (Throwable ignored) {
-            // see above
+            feed(true, true, toMono(buffer, bytesRead, record.getChannelCount()), record.getSampleRate());
+        } catch (Throwable t) {
+            Diag.note("call.error", String.valueOf(t));
         }
     }
 
-    private static void feed(boolean mic, ByteBuffer buffer, int size, int rate, int channels) {
+    /** @param opens true for sources that belong to a call and may start a recording by themselves. */
+    private static void feed(boolean mic, boolean opens, short[] mono, int rate) {
         Session s = session;
         if (s == null) {
+            if (!opens) return;
             synchronized (LOCK) {
                 s = session;
                 if (s == null) {
                     s = Session.open();
                     session = s;
+                    if (s != null) Diag.hit("call.sessions");
                 }
             }
             if (s == null) return;
         }
-        s.offer(mic, toMono(buffer, size, channels), rate);
+        Diag.hit(mic ? "call.frames_mic" : "call.frames_peer");
+        s.offer(mic, mono, rate);
+    }
+
+    private static short[] downmix(short[] all, int channels) {
+        short[] mono = new short[all.length / channels];
+        for (int i = 0; i < mono.length; i++) {
+            int sum = 0;
+            for (int c = 0; c < channels; c++) sum += all[i * channels + c];
+            mono[i] = (short) (sum / channels);
+        }
+        return mono;
     }
 
     private static short[] toMono(ByteBuffer buffer, int size, int channels) {
         ByteBuffer dup = buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN);
-        dup.clear();
-        int n = Math.min(size, dup.capacity());
-        dup.limit(n);
-        short[] all = new short[n / 2];
+        int start = dup.position();
+        int end = Math.min(start + size, dup.capacity());
+        if (end <= start) return new short[0];
+        dup.limit(end);
+        dup.position(start);
+        short[] all = new short[(end - start) / 2];
         dup.asShortBuffer().get(all);
         if (channels <= 1) return all;
         short[] mono = new short[all.length / channels];

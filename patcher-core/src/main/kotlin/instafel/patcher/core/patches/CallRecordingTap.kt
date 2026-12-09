@@ -26,6 +26,17 @@ class CallRecordingTap : InstafelPatch() {
 
     private val playoutHook =
         "invoke-static {%s, %s, %s}, Linstafel/app/call/CallRecorder;->onPlayout(Landroid/media/AudioTrack;Ljava/nio/ByteBuffer;I)V"
+    private val playoutHybridHook =
+        "invoke-static {%s, %s, %s}, Linstafel/app/call/CallRecorder;->onPlayoutHybrid(Landroid/media/AudioTrack;Ljava/nio/ByteBuffer;I)V"
+    private val anyBufferHook =
+        "invoke-static {%s, %s, %s}, Linstafel/app/call/CallRecorder;->onPlayoutAny(Landroid/media/AudioTrack;Ljava/nio/ByteBuffer;I)V"
+    private val bytesHook =
+        "invoke-static {%s, %s, %s, %s}, Linstafel/app/call/CallRecorder;->onPlayoutBytes(Landroid/media/AudioTrack;[BII)V"
+    private val shortsHook =
+        "invoke-static {%s, %s, %s, %s}, Linstafel/app/call/CallRecorder;->onPlayoutShorts(Landroid/media/AudioTrack;[SII)V"
+    private val arrayWrite = Regex(
+        """^\s*invoke-virtual\s+\{([^}]*)\},\s*Landroid/media/AudioTrack;->write\((\[B|\[S)II(?:I)?\)I\s*$"""
+    )
     private val micHook =
         "invoke-static {%s, %s, %s}, Linstafel/app/call/CallRecorder;->onMic(Landroid/media/AudioRecord;Ljava/nio/ByteBuffer;I)V"
 
@@ -59,7 +70,8 @@ class CallRecordingTap : InstafelPatch() {
                         if (m != null) {
                             val (track, buffer, size) = m.destructured.let { Triple(it.component1(), it.component2(), it.component3()) }
                             if (low(track) && low(buffer) && low(size)) {
-                                content.add(i, "    " + playoutHook.format(track, buffer, size) + "\n")
+                                val hook = if (file.name.contains("AndroidAudioEnhancementHybrid")) playoutHybridHook else playoutHook
+                                content.add(i, "    " + hook.format(track, buffer, size) + "\n")
                                 changed = true
                                 i++
                             }
@@ -73,6 +85,52 @@ class CallRecordingTap : InstafelPatch() {
                     }
                 }
                 finish(hooked, "speaker")
+            }
+        },
+
+        @PInfos.TaskInfo("Hook every other AudioTrack.write in the app")
+        object : InstafelTask() {
+            override fun execute() {
+                // Which player carries the other person's voice differs between builds and call
+                // types, so tap them all. The recorder only uses these while a call is recording.
+                var hooked = 0
+                for (file in smaliUtils.getSmaliFilesByName("/")) {
+                    val path = file.absolutePath
+                    if (!path.endsWith(".smali") || path.contains("/instafel/")) continue
+                    val raw = file.readText()
+                    if (!raw.contains("Landroid/media/AudioTrack;->write(") || raw.contains("CallRecorder;->")) continue
+                    val content = raw.lines().toMutableList()
+                    var changed = false
+                    var i = 0
+                    while (i < content.size) {
+                        val line = content[i]
+                        if (line.contains("Landroid/media/AudioTrack;->write(")) {
+                            val buf = playoutCall.matchEntire(line)
+                            val arr = arrayWrite.matchEntire(line)
+                            if (buf != null) {
+                                val r = buf.groupValues
+                                if (low(r[1]) && low(r[2]) && low(r[3])) {
+                                    content.add(i, "    " + anyBufferHook.format(r[1], r[2], r[3]))
+                                    changed = true; i++
+                                }
+                            } else if (arr != null) {
+                                val regs = arr.groupValues[1].split(",").map { it.trim() }
+                                if (regs.size >= 4 && regs.take(4).all { low(it) }) {
+                                    val hook = if (arr.groupValues[2] == "[B") bytesHook else shortsHook
+                                    content.add(i, "    " + hook.format(regs[0], regs[1], regs[2], regs[3]))
+                                    changed = true; i++
+                                }
+                            }
+                        }
+                        i++
+                    }
+                    if (changed) {
+                        smaliUtils.writeContentIntoFile(path, content)
+                        hooked++
+                        Log.info("AudioTrack hook added in ${file.name}")
+                    }
+                }
+                success("Hooked $hooked other player class(es).")
             }
         },
 

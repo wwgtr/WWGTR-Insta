@@ -1,0 +1,121 @@
+/*
+ * Custom Fonts patch for Instafel forks.
+ *
+ * Instagram asks one font repository (and a few hundred Typeface.create calls) for every typeface
+ * it draws text with, including text drawn straight onto a canvas. This patch passes each typeface
+ * that comes out of those places through instafel.app.font.FontManager.map(), which returns the
+ * user's font in the same weight and slant, or the original typeface when none is chosen.
+ */
+
+package instafel.patcher.core.patches
+
+import instafel.patcher.core.utils.Log
+import instafel.patcher.core.utils.SearchUtils
+import instafel.patcher.core.utils.modals.FileSearchResult
+import instafel.patcher.core.utils.patch.InstafelPatch
+import instafel.patcher.core.utils.patch.InstafelTask
+import instafel.patcher.core.utils.patch.PInfos
+import kotlinx.coroutines.runBlocking
+
+@PInfos.PatchInfo(
+    name = "Custom Fonts",
+    shortname = "custom_fonts",
+    desc = "Lets the app font and emoji be replaced from the Instafel menu, including canvas-drawn text",
+    isSingle = true
+)
+class CustomFontsHook : InstafelPatch() {
+
+    private val mapCall =
+        "invoke-static/range {%s .. %s}, Linstafel/app/font/FontManager;->map(Landroid/graphics/Typeface;)Landroid/graphics/Typeface;"
+    private val createCall = Regex(
+        """^\s*invoke-static(?:/range)?\s+\{[^}]*\},\s*Landroid/graphics/Typeface;->(?:create|defaultFromStyle)\([^)]*\)Landroid/graphics/Typeface;\s*$"""
+    )
+    private val moveResult = Regex("""^\s*move-result-object\s+([vp]\d+)\s*$""")
+
+    override fun initializeTasks() = mutableListOf(
+
+        @PInfos.TaskInfo("Route Instagram's font repository through FontManager")
+        object : InstafelTask() {
+            override fun execute() {
+                val result = runBlocking {
+                    SearchUtils.getFileContainsAllCords(
+                        smaliUtils,
+                        listOf(
+                            listOf("TypefaceRepository"),
+                            listOf("Failed to load font from file: ")
+                        )
+                    )
+                }
+                val file = when (result) {
+                    is FileSearchResult.Success -> result.file
+                    is FileSearchResult.NotFound ->
+                        if (result.matchedFiles.size == 1) result.matchedFiles.first()
+                        else { failure("Font repository not found or ambiguous (${result.matchedFiles.size})."); return }
+                }
+                val content = smaliUtils.getSmaliFileContent(file.absolutePath).toMutableList()
+                if (content.any { it.contains("FontManager;->map") }) { success("Already patched, skipping."); return }
+
+                // The lookup is the public final method that takes the font descriptor and returns a Typeface.
+                val header = Regex("""^\.method\s+public\s+final\s+\w+\(L[^;]+;\)Landroid/graphics/Typeface;\s*$""")
+                var patchedReturns = 0
+                var i = 0
+                var inLookup = false
+                var lookups = 0
+                while (i < content.size) {
+                    val t = content[i].trim()
+                    if (header.matches(t)) { inLookup = true; lookups++ }
+                    else if (t == ".end method") inLookup = false
+                    if (inLookup && t.startsWith("return-object ")) {
+                        val reg = t.removePrefix("return-object ").trim()
+                        content.add(i, "    " + mapCall.format(reg, reg) + "\n\n    move-result-object $reg\n")
+                        i += 1
+                        patchedReturns++
+                    }
+                    i++
+                }
+                if (patchedReturns == 0) { failure("No typeface lookup returns found in ${file.name}."); return }
+                smaliUtils.writeContentIntoFile(file.absolutePath, content)
+                Log.info("Font repository ${file.name}: $lookups lookup(s), $patchedReturns return(s)")
+                success("Font repository now returns the chosen font.")
+            }
+        },
+
+        @PInfos.TaskInfo("Route every Typeface.create through FontManager")
+        object : InstafelTask() {
+            override fun execute() {
+                var sites = 0
+                var files = 0
+                for (file in smaliUtils.getSmaliFilesByName("/")) {
+                    val path = file.absolutePath
+                    if (!path.endsWith(".smali") || path.contains("/instafel/")) continue
+                    val raw = file.readText()
+                    if (!raw.contains("Landroid/graphics/Typeface;->create(") &&
+                        !raw.contains("Landroid/graphics/Typeface;->defaultFromStyle(")) continue
+                    if (raw.contains("FontManager;->map")) continue
+                    val content = raw.lines().toMutableList()
+                    var changed = false
+                    var i = 0
+                    while (i < content.size) {
+                        if (createCall.matches(content[i])) {
+                            val next = (i + 1 until minOf(i + 4, content.size)).firstOrNull { content[it].isNotBlank() }
+                            val reg = next?.let { moveResult.matchEntire(content[it])?.groupValues?.get(1) }
+                            if (next != null && reg != null) {
+                                content.add(next + 1, "\n    " + mapCall.format(reg, reg) + "\n\n    move-result-object $reg")
+                                changed = true
+                                sites++
+                                i = next + 1
+                            }
+                        }
+                        i++
+                    }
+                    if (changed) {
+                        smaliUtils.writeContentIntoFile(path, content)
+                        files++
+                    }
+                }
+                if (sites == 0) { failure("No Typeface.create call sites were found."); return }
+                success("Routed $sites typeface site(s) in $files file(s).")
+            }
+        }
+    )
+}
