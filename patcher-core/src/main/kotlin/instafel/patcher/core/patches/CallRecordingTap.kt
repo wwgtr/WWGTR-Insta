@@ -30,14 +30,14 @@ class CallRecordingTap : InstafelPatch() {
         "invoke-static {%s, %s, %s}, Linstafel/app/call/CallRecorder;->onMic(Landroid/media/AudioRecord;Ljava/nio/ByteBuffer;I)V"
 
     private val playoutCall = Regex(
-        """^\s*invoke-virtual\s+\{(v\d+),\s*(v\d+),\s*(v\d+),\s*(v\d+)\},\s*Landroid/media/AudioTrack;->write\(Ljava/nio/ByteBuffer;II\)I\s*$"""
+        """^\s*invoke-virtual\s+\{([vp]\d+),\s*([vp]\d+),\s*([vp]\d+),\s*([vp]\d+)\},\s*Landroid/media/AudioTrack;->write\(Ljava/nio/ByteBuffer;II\)I\s*$"""
     )
     private val micCall = Regex(
         """^\s*invoke-virtual\s+\{(v\d+),\s*(v\d+),\s*(v\d+)\},\s*Landroid/media/AudioRecord;->read\(Ljava/nio/ByteBuffer;I\)I\s*$"""
     )
     private val moveResult = Regex("""^\s*move-result\s+(v\d+)\s*$""")
 
-    private fun low(reg: String) = (reg.drop(1).toIntOrNull() ?: 99) <= 15
+    private fun low(reg: String) = (reg.drop(1).toIntOrNull() ?: 99) <= (if (reg.startsWith("p")) 8 else 15)
 
     override fun initializeTasks() = mutableListOf(
 
@@ -45,7 +45,11 @@ class CallRecordingTap : InstafelPatch() {
         object : InstafelTask() {
             override fun execute() {
                 var hooked = 0
-                for (file in smaliUtils.getSmaliFilesByName("WebRtcAudioTrack\$AudioTrackThread")) {
+                // Instagram calls play the other person through its own "audio enhancement" player
+                // (playbackPlay) as well as through WebRTC's AudioTrack thread; hook both.
+                val playoutFiles = smaliUtils.getSmaliFilesByName("WebRtcAudioTrack\$AudioTrackThread") +
+                    smaliUtils.getSmaliFilesByName("AndroidAudioEnhancementHybrid")
+                for (file in playoutFiles) {
                     val content = smaliUtils.getSmaliFileContent(file.absolutePath).toMutableList()
                     if (content.any { it.contains("CallRecorder;->onPlayout") }) { hooked++; continue }
                     var changed = false

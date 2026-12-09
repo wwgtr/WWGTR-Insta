@@ -1,0 +1,365 @@
+package instafel.app.font;
+
+import android.app.Activity;
+import android.app.Application;
+import androidx.annotation.RequiresApi;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.graphics.fonts.Font;
+import android.graphics.fonts.FontFamily;
+import android.graphics.fonts.SystemFonts;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
+import android.widget.TextView;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
+
+/**
+ * Lets the user replace the typeface and the emoji of the whole app with fonts of their choice.
+ *
+ * Instagram creates its typefaces in hundreds of places, so instead of patching each of them this
+ * class watches every screen and swaps the typeface of each TextView (before it is drawn). The
+ * chosen files are copied into the app's private storage, validated first, and every step is
+ * guarded: if anything goes wrong the feature switches itself off for the rest of the session and
+ * forgets the font, so a bad file can never leave the app unusable.
+ */
+public final class FontManager {
+
+    public static final long MAX_FONT_BYTES = 40L * 1024 * 1024;
+
+    private static final String PREFS = "ifl_fonts";
+    private static final String KEY_TEXT = "text";
+    private static final String KEY_EMOJI = "emoji";
+    private static final String DIR = "ifl_fonts";
+
+    private static Application app;
+    private static File textFile;
+    private static File emojiFile;
+    private static Typeface base;
+    private static boolean baseBuilt;
+    private static boolean broken;
+
+    /** Typefaces made here (identity), so a view that already has one is skipped. */
+    private static final Set<Typeface> mine = Collections.newSetFromMap(new IdentityHashMap<Typeface, Boolean>());
+    private static final Map<Integer, Typeface> derived = new java.util.HashMap<>();
+    private static final Map<Activity, ViewTreeObserver.OnGlobalLayoutListener> listeners = new WeakHashMap<>();
+
+    private FontManager() {}
+
+    // ---- setup -----------------------------------------------------------------------------------
+
+    /** Called once from Instagram's Application.onCreate. Does nothing until a font is chosen. */
+    public static void install(Application application) {
+        try {
+            app = application;
+            loadFiles();
+            application.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+                @Override public void onActivityResumed(Activity a) { attach(a); }
+                @Override public void onActivityDestroyed(Activity a) { detach(a); }
+                @Override public void onActivityCreated(Activity a, Bundle b) { }
+                @Override public void onActivityStarted(Activity a) { }
+                @Override public void onActivityPaused(Activity a) { }
+                @Override public void onActivityStopped(Activity a) { }
+                @Override public void onActivitySaveInstanceState(Activity a, Bundle b) { }
+            });
+        } catch (Throwable t) {
+            broken = true;
+        }
+    }
+
+    private static SharedPreferences prefs() {
+        return app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    private static void loadFiles() {
+        textFile = existing(prefs().getString(KEY_TEXT, null));
+        emojiFile = existing(prefs().getString(KEY_EMOJI, null));
+    }
+
+    private static File existing(String path) {
+        if (path == null) return null;
+        File f = new File(path);
+        return f.isFile() ? f : null;
+    }
+
+    public static boolean hasText() { return textFile != null; }
+    public static boolean hasEmoji() { return emojiFile != null; }
+
+    // ---- choosing and resetting -----------------------------------------------------------------
+
+    public enum Result { OK, NOT_A_FONT, TOO_BIG, NEEDS_TEXT_BASE, ERROR }
+
+    /** Copies the picked file into private storage, checks it loads, and makes it the app font. */
+    public static Result choose(Context context, Uri uri, boolean emoji) {
+        Application a = (Application) context.getApplicationContext();
+        if (app == null) app = a;
+        File dir = new File(a.getFilesDir(), DIR);
+        if (!dir.isDirectory() && !dir.mkdirs()) return Result.ERROR;
+        File tmp = new File(dir, (emoji ? "emoji" : "text") + ".tmp");
+        File dest = new File(dir, (emoji ? "emoji" : "text") + ".font");
+        try (InputStream in = a.getContentResolver().openInputStream(uri);
+             FileOutputStream out = new FileOutputStream(tmp)) {
+            if (in == null) return Result.ERROR;
+            byte[] buf = new byte[64 * 1024];
+            long total = 0;
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                total += n;
+                if (total > MAX_FONT_BYTES) { tmp.delete(); return Result.TOO_BIG; }
+                out.write(buf, 0, n);
+            }
+        } catch (Throwable t) {
+            tmp.delete();
+            return Result.ERROR;
+        }
+        if (!loads(tmp)) { tmp.delete(); return Result.NOT_A_FONT; }
+        if (emoji && textFile == null && Build.VERSION.SDK_INT >= 29 && coversLatin(tmp) && systemBaseFont() == null) {
+            tmp.delete();
+            return Result.NEEDS_TEXT_BASE;
+        }
+        if (dest.exists()) dest.delete();
+        if (!tmp.renameTo(dest)) { tmp.delete(); return Result.ERROR; }
+        prefs().edit().putString(emoji ? KEY_EMOJI : KEY_TEXT, dest.getAbsolutePath()).apply();
+        broken = false;
+        rebuild();
+        return Result.OK;
+    }
+
+    /** Forgets both fonts. Screens return to Instagram's own typefaces as they are redrawn. */
+    public static void reset(Context context) {
+        if (app == null) app = (Application) context.getApplicationContext();
+        prefs().edit().clear().apply();
+        File dir = new File(app.getFilesDir(), DIR);
+        File[] files = dir.listFiles();
+        if (files != null) for (File f : files) f.delete();
+        textFile = null;
+        emojiFile = null;
+        // Views keep our typeface until Instagram sets its own again: hand them a default first.
+        for (Activity a : listeners.keySet().toArray(new Activity[0])) restoreAll(a);
+        rebuild();
+    }
+
+    private static boolean loads(File file) {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                new Font.Builder(file).build();
+                return true;
+            }
+            Typeface t = Typeface.createFromFile(file);
+            return t != null && t != Typeface.DEFAULT;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    // ---- building the typeface ------------------------------------------------------------------
+
+    private static void rebuild() {
+        loadFiles();
+        base = null;
+        baseBuilt = false;
+        derived.clear();
+        mine.clear();
+        for (Activity a : listeners.keySet().toArray(new Activity[0])) {
+            View root = a.getWindow() == null ? null : a.getWindow().getDecorView();
+            if (root != null) walk(root);
+        }
+    }
+
+    private static Typeface base() {
+        if (baseBuilt) return base;
+        baseBuilt = true;
+        try {
+            if (textFile == null && emojiFile == null) return base = null;
+            if (Build.VERSION.SDK_INT < 29) {
+                return base = textFile != null ? Typeface.createFromFile(textFile) : null;
+            }
+            FontFamily textFamily = textFile != null ? family(textFile) : null;
+            FontFamily emojiFamily = emojiFile != null ? family(emojiFile) : null;
+            Typeface.CustomFallbackBuilder builder;
+            if (textFamily != null) {
+                builder = new Typeface.CustomFallbackBuilder(textFamily);
+                if (emojiFamily != null) builder.addCustomFallback(emojiFamily);
+            } else {
+                // Emoji only. A pure emoji font can lead the chain; one that also draws letters and
+                // digits must sit behind a normal text font or numbers would look wrong.
+                if (coversLatin(emojiFile)) {
+                    Font sys = systemBaseFont();
+                    if (sys == null) return base = null;
+                    builder = new Typeface.CustomFallbackBuilder(new FontFamily.Builder(sys).build());
+                    builder.addCustomFallback(emojiFamily);
+                } else {
+                    builder = new Typeface.CustomFallbackBuilder(emojiFamily);
+                }
+            }
+            builder.setSystemFallback("sans-serif");
+            return base = builder.build();
+        } catch (Throwable t) {
+            fail();
+            return base = null;
+        }
+    }
+
+    @RequiresApi(29)
+    private static FontFamily family(File file) throws IOException {
+        return new FontFamily.Builder(new Font.Builder(file).build()).build();
+    }
+
+    /** True when the font draws plain letters/digits, i.e. it is not a pure emoji font. */
+    @RequiresApi(29)
+    private static boolean coversLatin(File file) {
+        try {
+            Typeface only = new Typeface.CustomFallbackBuilder(family(file)).build();
+            Paint p = new Paint();
+            p.setTypeface(only);
+            return p.hasGlyph("A") || p.hasGlyph("1");
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    @RequiresApi(29)
+    private static Font systemBaseFont() {
+        try {
+            Font best = null;
+            for (Font f : SystemFonts.getAvailableFonts()) {
+                File file = f.getFile();
+                if (file == null) continue;
+                String name = file.getName();
+                if (name.startsWith("Roboto") && !name.contains("Italic") && !name.contains("Mono")
+                        && !name.contains("Flex") && !name.contains("Serif")) {
+                    if (best == null || name.contains("Regular")) best = f;
+                }
+            }
+            return best;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static Typeface derive(Typeface original) {
+        Typeface b = base();
+        if (b == null) return null;
+        int weight = 400;
+        boolean italic = false;
+        if (original != null) {
+            weight = Build.VERSION.SDK_INT >= 28 ? original.getWeight() : (original.isBold() ? 700 : 400);
+            italic = original.isItalic();
+        }
+        int key = weight * 2 + (italic ? 1 : 0);
+        Typeface d = derived.get(key);
+        if (d == null) {
+            d = Build.VERSION.SDK_INT >= 28
+                    ? Typeface.create(b, weight, italic)
+                    : Typeface.create(b, (weight >= 600 ? Typeface.BOLD : 0) | (italic ? Typeface.ITALIC : 0));
+            derived.put(key, d);
+            mine.add(d);
+        }
+        return d;
+    }
+
+    // ---- watching screens -----------------------------------------------------------------------
+
+    private static void attach(final Activity activity) {
+        try {
+            if (broken || app == null) return;
+            View root = activity.getWindow().getDecorView();
+            ViewTreeObserver.OnGlobalLayoutListener old = listeners.remove(activity);
+            if (old != null && root.getViewTreeObserver().isAlive()) {
+                root.getViewTreeObserver().removeOnGlobalLayoutListener(old);
+            }
+            final View decor = root;
+            ViewTreeObserver.OnGlobalLayoutListener l = new ViewTreeObserver.OnGlobalLayoutListener() {
+                @Override public void onGlobalLayout() {
+                    if (!broken && (textFile != null || emojiFile != null)) guardedWalk(decor);
+                }
+            };
+            listeners.put(activity, l);
+            root.getViewTreeObserver().addOnGlobalLayoutListener(l);
+            if (textFile != null || emojiFile != null) guardedWalk(root);
+        } catch (Throwable t) {
+            fail();
+        }
+    }
+
+    private static void detach(Activity activity) {
+        try {
+            ViewTreeObserver.OnGlobalLayoutListener l = listeners.remove(activity);
+            if (l != null) {
+                View root = activity.getWindow().getDecorView();
+                if (root.getViewTreeObserver().isAlive()) root.getViewTreeObserver().removeOnGlobalLayoutListener(l);
+            }
+        } catch (Throwable ignored) { }
+    }
+
+    private static void guardedWalk(View root) {
+        try {
+            walk(root);
+        } catch (Throwable t) {
+            fail();
+        }
+    }
+
+    private static void walk(View v) {
+        if (v instanceof TextView) apply((TextView) v);
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0, n = g.getChildCount(); i < n; i++) walk(g.getChildAt(i));
+        }
+    }
+
+    private static void apply(TextView tv) {
+        Typeface current = tv.getTypeface();
+        if (current != null && mine.contains(current)) return;
+        CharSequence text = tv.getText();
+        // Icon fonts draw private-use characters; leave those views alone.
+        if (text != null && text.length() > 0) {
+            char c = text.charAt(0);
+            if (c >= 0xE000 && c <= 0xF8FF) return;
+        }
+        Typeface d = derive(current);
+        if (d != null) tv.setTypeface(d);
+    }
+
+    /** After a reset, give each of our TextViews back a default typeface so Instagram can restyle it. */
+    private static void restoreAll(Activity a) {
+        try {
+            View root = a.getWindow().getDecorView();
+            restore(root);
+        } catch (Throwable ignored) { }
+    }
+
+    private static void restore(View v) {
+        if (v instanceof TextView) {
+            TextView tv = (TextView) v;
+            Typeface t = tv.getTypeface();
+            if (t != null && mine.contains(t)) tv.setTypeface(Typeface.DEFAULT, t.getStyle());
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0, n = g.getChildCount(); i < n; i++) restore(g.getChildAt(i));
+        }
+    }
+
+    /** Something went wrong: stop touching views and forget the fonts so the next launch is clean. */
+    private static void fail() {
+        broken = true;
+        try {
+            if (app != null) prefs().edit().clear().apply();
+        } catch (Throwable ignored) { }
+    }
+}

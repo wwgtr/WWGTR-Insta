@@ -37,6 +37,7 @@ import instafel.app.utils.InstafelHomeSheet;
 import instafel.app.utils.types.PreferenceKeys;
 import instafel.app.utils.dialog.InstafelDialog;
 import instafel.app.call.CallRecorder;
+import instafel.app.font.FontManager;
 import instafel.app.ghost.GhostMode;
 import instafel.app.voice.VoiceBridge;
 
@@ -76,6 +77,7 @@ public class ifl_a_menu extends AppCompatActivity {
         addGhostTile();
         addMediaSaverTile();
         addCallRecordingTile();
+        addFontTiles();
 
         findViewById(R.id.ifl_tile_menu_crashlogs).setOnClickListener(v -> GeneralFn.startIntent(ifl_a_menu.this, ifl_a_crash_reports.class));
         findViewById(R.id.ifl_tile_menu_library).setOnClickListener(v -> GeneralFn.startIntent(ifl_a_menu.this, ifl_a_library_menu.class));
@@ -104,6 +106,68 @@ public class ifl_a_menu extends AppCompatActivity {
             }
             return false;
         });
+    }
+
+    private static final int REQ_FONT = 4101;
+    private static final int REQ_EMOJI = 4102;
+    private TileCompact fontTile;
+    private TileCompact emojiTile;
+
+    /** Adds the app font, app emoji and reset entries. */
+    private void addFontTiles() {
+        View anchor = findViewById(R.id.ifl_tile_menu_misc);
+        if (anchor == null || !(anchor.getParent() instanceof ViewGroup)) return;
+        ViewGroup parent = (ViewGroup) anchor.getParent();
+        int at = parent.indexOfChild(anchor) + 1;
+        fontTile = new TileCompact(this);
+        emojiTile = new TileCompact(this);
+        TileCompact resetTile = new TileCompact(this);
+        fontTile.setOnClickListener(v -> pickFont(REQ_FONT));
+        emojiTile.setOnClickListener(v -> pickFont(REQ_EMOJI));
+        resetTile.setTitleText(getString(R.string.ifl_font_reset));
+        resetTile.setOnClickListener(v -> {
+            FontManager.reset(ifl_a_menu.this);
+            refreshFontTiles();
+            Toast.makeText(ifl_a_menu.this, R.string.ifl_font_was_reset, Toast.LENGTH_SHORT).show();
+        });
+        for (TileCompact t : new TileCompact[]{fontTile, emojiTile, resetTile}) {
+            ViewGroup.LayoutParams ap = anchor.getLayoutParams();
+            ViewGroup.MarginLayoutParams lp = ap instanceof ViewGroup.MarginLayoutParams
+                    ? new ViewGroup.MarginLayoutParams((ViewGroup.MarginLayoutParams) ap)
+                    : new ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            parent.addView(t, at++, lp);
+        }
+        refreshFontTiles();
+    }
+
+    private void refreshFontTiles() {
+        if (fontTile != null) fontTile.setTitleText(getString(FontManager.hasText() ? R.string.ifl_font_tile_set : R.string.ifl_font_tile));
+        if (emojiTile != null) emojiTile.setTitleText(getString(FontManager.hasEmoji() ? R.string.ifl_emoji_tile_set : R.string.ifl_emoji_tile));
+    }
+
+    private void pickFont(int request) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        startActivityForResult(intent, request);
+    }
+
+    private void applyPickedFont(final android.net.Uri uri, final boolean emoji) {
+        new Thread(() -> {
+            final FontManager.Result r = FontManager.choose(ifl_a_menu.this, uri, emoji);
+            runOnUiThread(() -> {
+                int msg;
+                switch (r) {
+                    case OK: msg = R.string.ifl_font_applied; break;
+                    case NOT_A_FONT: msg = R.string.ifl_font_not_a_font; break;
+                    case TOO_BIG: msg = R.string.ifl_font_too_big; break;
+                    case NEEDS_TEXT_BASE: msg = R.string.ifl_font_needs_text; break;
+                    default: msg = R.string.ifl_font_error; break;
+                }
+                Toast.makeText(ifl_a_menu.this, msg, Toast.LENGTH_LONG).show();
+                refreshFontTiles();
+            });
+        }, "IflFontImport").start();
     }
 
     /** Adds the call recording switch. */
@@ -179,6 +243,12 @@ public class ifl_a_menu extends AppCompatActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_FONT || requestCode == REQ_EMOJI) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                applyPickedFont(data.getData(), requestCode == REQ_EMOJI);
+            }
+            return;
+        }
         VoiceBridge.handleActivityResult(this, requestCode, resultCode, data);
     }
 

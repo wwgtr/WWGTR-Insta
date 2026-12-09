@@ -302,6 +302,18 @@
     <string name="ifl_call_started">Instafel is recording this call. Let the other person know.</string>
     <string name="ifl_call_saved">Call recording saved to %1$s</string>
     <string name="ifl_call_save_failed">Could not save the call recording: %1$s</string>
+    <!-- FONT AND EMOJI -->
+    <string name="ifl_font_tile">App font: tap to choose a font file</string>
+    <string name="ifl_font_tile_set">App font: custom font in use (tap to change)</string>
+    <string name="ifl_emoji_tile">App emoji: tap to choose an emoji font file</string>
+    <string name="ifl_emoji_tile_set">App emoji: custom emoji font in use (tap to change)</string>
+    <string name="ifl_font_reset">Reset font and emoji to Instagram defaults</string>
+    <string name="ifl_font_applied">Applied. It shows on every screen as it is drawn.</string>
+    <string name="ifl_font_not_a_font">This file is not a usable font. Use a .ttf or .otf file.</string>
+    <string name="ifl_font_too_big">This font file is too large (limit 40 MB).</string>
+    <string name="ifl_font_needs_text">This emoji font also contains letters and digits. Choose an app font first, then add the emoji font.</string>
+    <string name="ifl_font_error">Could not read the file.</string>
+    <string name="ifl_font_was_reset">Font and emoji reset.</string>
     <!-- CRASH TOAST -->
     <string name="ifl_crash_toast" translatable="false">Instafel crashed, visit Crash Reports for more details.</string>
 </resources>
