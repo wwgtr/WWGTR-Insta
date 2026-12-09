@@ -118,6 +118,7 @@ jobs:
             .output/ifl-patcher-*.jar
             .output/ifl-app-*.apk
           if-no-files-found: error
+          include-hidden-files: true
           retention-days: 14
 
       # ---------------------------------------------------------------- patching
@@ -182,6 +183,7 @@ jobs:
           name: patched-instagram
           path: .output/instagram/build/*.apk
           if-no-files-found: error
+          include-hidden-files: true
           retention-days: 7
 
       - name: Upload patch logs
