@@ -255,5 +255,7 @@
     <string name="ifl_voice_send_failed">فشل الإرسال: %1$s</string>
     <string name="ifl_voice_sent">تم الإرسال كبصمة صوتية.</string>
     <string name="ifl_voice_convert_error">تعذّر تحويل هذا الملف: %1$s</string>
+    <string name="ifl_ghost_tile_on">وضع الشبح: مفعّل (مشاهدة القصص مخفية)</string>
+    <string name="ifl_ghost_tile_off">وضع الشبح: متوقف (اضغط لإخفاء مشاهدة القصص)</string>
     <!-- CRASH TOAST -->
 </resources>

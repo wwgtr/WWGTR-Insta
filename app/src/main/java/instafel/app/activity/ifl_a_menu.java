@@ -36,6 +36,7 @@ import instafel.app.utils.InstafelAdminUser;
 import instafel.app.utils.InstafelHomeSheet;
 import instafel.app.utils.types.PreferenceKeys;
 import instafel.app.utils.dialog.InstafelDialog;
+import instafel.app.ghost.GhostMode;
 import instafel.app.voice.VoiceBridge;
 
 public class ifl_a_menu extends AppCompatActivity {
@@ -71,6 +72,7 @@ public class ifl_a_menu extends AppCompatActivity {
         }
 
         addSendAudioTile();
+        addGhostTile();
 
         findViewById(R.id.ifl_tile_menu_crashlogs).setOnClickListener(v -> GeneralFn.startIntent(ifl_a_menu.this, ifl_a_crash_reports.class));
         findViewById(R.id.ifl_tile_menu_library).setOnClickListener(v -> GeneralFn.startIntent(ifl_a_menu.this, ifl_a_library_menu.class));
@@ -99,6 +101,28 @@ public class ifl_a_menu extends AppCompatActivity {
             }
             return false;
         });
+    }
+
+    /** Adds a "Ghost mode" switch (hide story views) under the send-audio tile. */
+    private void addGhostTile() {
+        View anchor = findViewById(R.id.ifl_tile_menu_misc);
+        if (anchor == null || !(anchor.getParent() instanceof ViewGroup)) return;
+        final ViewGroup parent = (ViewGroup) anchor.getParent();
+        final TileCompact tile = new TileCompact(this);
+        updateGhostTitle(tile);
+        tile.setOnClickListener(v -> {
+            GhostMode.setStoryGhost(ifl_a_menu.this, !GhostMode.isStoryGhost());
+            updateGhostTitle(tile);
+        });
+        ViewGroup.LayoutParams anchorParams = anchor.getLayoutParams();
+        ViewGroup.MarginLayoutParams params = anchorParams instanceof ViewGroup.MarginLayoutParams
+                ? new ViewGroup.MarginLayoutParams((ViewGroup.MarginLayoutParams) anchorParams)
+                : new ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        parent.addView(tile, parent.indexOfChild(anchor) + 1, params);
+    }
+
+    private void updateGhostTitle(TileCompact tile) {
+        tile.setTitleText(getString(GhostMode.isStoryGhost() ? R.string.ifl_ghost_tile_on : R.string.ifl_ghost_tile_off));
     }
 
     /** Adds "Send audio file as voice message" under the Misc tile, without touching the layout XML. */

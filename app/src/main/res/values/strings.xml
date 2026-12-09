@@ -280,6 +280,8 @@
     <string name="ifl_voice_send_failed">Send failed: %1$s</string>
     <string name="ifl_voice_sent">Sent as voice message.</string>
     <string name="ifl_voice_convert_error">Could not convert this file: %1$s</string>
+    <string name="ifl_ghost_tile_on">Ghost mode: ON (story views hidden)</string>
+    <string name="ifl_ghost_tile_off">Ghost mode: OFF (tap to hide story views)</string>
     <!-- CRASH TOAST -->
     <string name="ifl_crash_toast" translatable="false">Instafel crashed, visit Crash Reports for more details.</string>
 </resources>
