@@ -296,6 +296,12 @@
     <string name="ifl_media_count">%1$d items, newest first</string>
     <string name="ifl_media_saved">Saved to %1$s</string>
     <string name="ifl_media_save_failed">Could not save: %1$s</string>
+    <!-- CALL RECORDING -->
+    <string name="ifl_call_tile_on">Call recording: ON (both sides)</string>
+    <string name="ifl_call_tile_off">Call recording: OFF (tap to record calls)</string>
+    <string name="ifl_call_started">Instafel is recording this call. Let the other person know.</string>
+    <string name="ifl_call_saved">Call recording saved to %1$s</string>
+    <string name="ifl_call_save_failed">Could not save the call recording: %1$s</string>
     <!-- CRASH TOAST -->
     <string name="ifl_crash_toast" translatable="false">Instafel crashed, visit Crash Reports for more details.</string>
 </resources>

@@ -36,6 +36,7 @@ import instafel.app.utils.InstafelAdminUser;
 import instafel.app.utils.InstafelHomeSheet;
 import instafel.app.utils.types.PreferenceKeys;
 import instafel.app.utils.dialog.InstafelDialog;
+import instafel.app.call.CallRecorder;
 import instafel.app.ghost.GhostMode;
 import instafel.app.voice.VoiceBridge;
 
@@ -74,6 +75,7 @@ public class ifl_a_menu extends AppCompatActivity {
         addSendAudioTile();
         addGhostTile();
         addMediaSaverTile();
+        addCallRecordingTile();
 
         findViewById(R.id.ifl_tile_menu_crashlogs).setOnClickListener(v -> GeneralFn.startIntent(ifl_a_menu.this, ifl_a_crash_reports.class));
         findViewById(R.id.ifl_tile_menu_library).setOnClickListener(v -> GeneralFn.startIntent(ifl_a_menu.this, ifl_a_library_menu.class));
@@ -102,6 +104,24 @@ public class ifl_a_menu extends AppCompatActivity {
             }
             return false;
         });
+    }
+
+    /** Adds the call recording switch. */
+    private void addCallRecordingTile() {
+        View anchor = findViewById(R.id.ifl_tile_menu_misc);
+        if (anchor == null || !(anchor.getParent() instanceof ViewGroup)) return;
+        ViewGroup parent = (ViewGroup) anchor.getParent();
+        final TileCompact tile = new TileCompact(this);
+        tile.setTitleText(getString(CallRecorder.isEnabled() ? R.string.ifl_call_tile_on : R.string.ifl_call_tile_off));
+        tile.setOnClickListener(v -> {
+            CallRecorder.setEnabled(ifl_a_menu.this, !CallRecorder.isEnabled());
+            tile.setTitleText(getString(CallRecorder.isEnabled() ? R.string.ifl_call_tile_on : R.string.ifl_call_tile_off));
+        });
+        ViewGroup.LayoutParams anchorParams = anchor.getLayoutParams();
+        ViewGroup.MarginLayoutParams params = anchorParams instanceof ViewGroup.MarginLayoutParams
+                ? new ViewGroup.MarginLayoutParams((ViewGroup.MarginLayoutParams) anchorParams)
+                : new ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        parent.addView(tile, parent.indexOfChild(anchor) + 1, params);
     }
 
     /** Adds the "Media saver" entry that lists Instagram's stored media and saves it to the gallery. */

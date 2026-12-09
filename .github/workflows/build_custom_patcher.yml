@@ -22,7 +22,7 @@ on:
       patches:
         description: "Patch shortnames to run, in order, separated by spaces"
         required: false
-        default: "unlock_developer_options remove_ads amoled_theme remove_snooze_warning instafel change_channel_name send_audio_as_voice ghost_stories"
+        default: "unlock_developer_options remove_ads amoled_theme remove_snooze_warning instafel change_channel_name send_audio_as_voice ghost_stories call_recording"
       commit_sources:
         description: "Commit regenerated Instafel sources back to this branch"
         type: boolean
@@ -114,7 +114,9 @@ jobs:
             || { echo "::error::VoiceGlue template missing from the core jar"; exit 1; }
           unzip -p "$core" patches.json | grep -q '"ghost_stories"' \
             || { echo "::error::patches.json in the core jar does not list ghost_stories"; exit 1; }
-          echo "Core jar registers send_audio_as_voice and ghost_stories and ships the template."
+          unzip -p "$core" patches.json | grep -q '"call_recording"' \
+            || { echo "::error::patches.json in the core jar does not list call_recording"; exit 1; }
+          echo "Core jar registers the custom patches and ships the template."
 
       - name: Upload custom patcher
         uses: actions/upload-artifact@v4

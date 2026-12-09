@@ -271,5 +271,11 @@
     <string name="ifl_media_count">%1$d عنصر، الأحدث أولًا</string>
     <string name="ifl_media_saved">تم الحفظ في %1$s</string>
     <string name="ifl_media_save_failed">تعذّر الحفظ: %1$s</string>
+    <!-- CALL RECORDING -->
+    <string name="ifl_call_tile_on">تسجيل المكالمات: مفعّل (الطرفان)</string>
+    <string name="ifl_call_tile_off">تسجيل المكالمات: متوقف (اضغط لتسجيل المكالمات)</string>
+    <string name="ifl_call_started">إنستافيل يسجّل هذه المكالمة. أخبر الطرف الآخر بذلك.</string>
+    <string name="ifl_call_saved">تم حفظ تسجيل المكالمة في %1$s</string>
+    <string name="ifl_call_save_failed">تعذّر حفظ تسجيل المكالمة: %1$s</string>
     <!-- CRASH TOAST -->
 </resources>
