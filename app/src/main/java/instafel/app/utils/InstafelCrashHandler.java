@@ -24,9 +24,17 @@ public class InstafelCrashHandler implements Thread.UncaughtExceptionHandler {
     
     @Override
     public void uncaughtException(@NonNull Thread t, @NonNull Throwable e) {
-        Toast.makeText(mContext, "Instafel crashed, crash log saved.", Toast.LENGTH_SHORT).show();
         CrashManager crashManager = new CrashManager(mContext);
         crashManager.saveLog(e);
+        // Also leave a readable copy in Download/Instafel; failure here must not stop the shutdown.
+        String exported = CrashExporter.export(mContext, t, e);
+        try {
+            Toast.makeText(mContext,
+                    exported != null ? "Instafel crashed. Log saved to " + exported : "Instafel crashed, crash log saved.",
+                    Toast.LENGTH_LONG).show();
+        } catch (Throwable ignored) {
+            // The crashing thread may have no Looper; the log is already written.
+        }
 
         android.os.Process.killProcess(android.os.Process.myPid());
         System.exit(1);
