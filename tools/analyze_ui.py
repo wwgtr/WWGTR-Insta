@@ -29,6 +29,8 @@ with open(os.path.join(out, "ids.txt"), "w") as f:
 
 str_pat = re.compile(r'const-string(?:/jumbo)? [vp]\d+, "([^"]*(?:voice|audio|download|save|saved|vanish|ephemeral|replay|disappear)[^"]*)"', re.I)
 hex_pat = re.compile(r"0x7f[0-9a-f]{6}")
+seen_pat = re.compile(r'const-string(?:/jumbo)? [vp]\d+, "([^"]*(?:/seen/?|mark_seen|mark_as_seen|mark_as_read|seen_state|story_seen|reel_seen|viewed_reels|read_receipt|typing_indicator|stories/reel|reel_media_seen|media/seen)[^"]*)"', re.I)
+by_seen = collections.defaultdict(list)
 by_id = collections.defaultdict(list)
 by_str = collections.defaultdict(list)
 for sd in smali_dirs:
@@ -41,6 +43,8 @@ for sd in smali_dirs:
             except Exception: continue
             for h in set(x.lower() for x in hex_pat.findall(t)):
                 if h in ids: by_id[h].append(rel)
+            for s in set(seen_pat.findall(t)):
+                by_seen[s[:120]].append(rel)
             for s in set(str_pat.findall(t)):
                 by_str[s[:90]].append(rel)
 
@@ -52,4 +56,8 @@ with open(os.path.join(out, "strings.txt"), "w") as f:
     for s in sorted(by_str):
         fl = by_str[s]
         f.write(f"{s!r} ({len(fl)}): " + ", ".join(fl[:4]) + "\n")
+with open(os.path.join(out, "strings_seen.txt"), "w") as f:
+    for s_ in sorted(by_seen):
+        fl = by_seen[s_]
+        f.write(f"{s_!r} ({len(fl)}): " + ", ".join(fl[:5]) + "\n")
 print("done")
