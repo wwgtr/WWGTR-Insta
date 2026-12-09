@@ -266,12 +266,15 @@ class SendAudioAsVoice : InstafelPatch() {
                 // Optional convenience: the Instafel menu entry works without it, so every
                 // problem here is reported as a warning instead of failing the whole patch.
                 val publicXml = File(Utils.mergePaths(Env.PROJECT_DIR, "sources", "res", "values", "public.xml"))
+                // Attribute order and quoting differ between decoders, so match per line, not per tag.
                 val galleryId = if (publicXml.exists()) {
-                    Regex("""<public\s+type="id"\s+name="row_thread_composer_button_gallery"\s+id="(0x[0-9a-fA-F]+)"""")
-                        .find(publicXml.readText())?.groupValues?.get(1)?.lowercase()
+                    publicXml.useLines { lines ->
+                        lines.firstOrNull { it.contains("row_thread_composer_button_gallery") && it.contains("\"id\"") }
+                            ?.let { Regex("""\sid=["'](0x[0-9a-fA-F]+)["']""").find(it)?.groupValues?.get(1)?.lowercase() }
+                    }
                 } else null
                 if (galleryId == null) {
-                    Log.warning("Gallery button id not found in public.xml, long-press shortcut skipped.")
+                    Log.warning("Gallery button id not found in ${publicXml.absolutePath} (exists=${publicXml.exists()}, size=${if (publicXml.exists()) publicXml.length() else -1}), long-press shortcut skipped.")
                     success("Skipped (id not found).")
                     return
                 }
