@@ -57,6 +57,8 @@ public class ifl_a_media_saver extends Activity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Instagram's own theme lacks attributes plain TextViews need, so use a framework theme.
+        setTheme(android.R.style.Theme_DeviceDefault_NoActionBar);
         super.onCreate(savedInstanceState);
         setContentView(buildUi());
         reload();
