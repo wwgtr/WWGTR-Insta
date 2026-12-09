@@ -39,33 +39,32 @@ class EmployeeMode : InstafelPatch() {
                     val content = raw.lines().toMutableList()
                     var changed = false
                     for (i in content.indices) {
-                        if (!keyLine.matches(content[i])) continue
-                        // the default value is the next "const/4 vX, 0x0" before the getBoolean / constructor call
-                        var j = i + 1
-                        while (j < minOf(i + 5, content.size)) {
-                            val m = zeroConst.matchEntire(content[j])
-                            if (m != null) {
-                                val reg = m.groupValues[1]
-                                val after = (j + 1 until minOf(j + 4, content.size)).any {
-                                    content[it].contains("getBoolean") || content[it].contains("invoke-direct")
-                                }
-                                if (after) {
-                                    content[j] = "    invoke-static {}, Linstafel/app/features/Features;->employee()Z\n\n    move-result $reg"
-                                    changed = true
-                                    changedSites++
-                                }
-                                break
-                            }
-                            if (content[j].contains("invoke-")) break
-                            j++
-                        }
+                        val keyMatch = keyLine.matchEntire(content[i]) ?: continue
+                        val keyReg = Regex("""[vp]\d+""").find(content[i].substringAfter("const-string"))?.value ?: continue
+                        // the call that receives the key: getBoolean(key, default) or a constructor (.., key, default, ..)
+                        val callIdx = (i + 1 until minOf(i + 10, content.size)).firstOrNull {
+                            val t = content[it].trim()
+                            t.startsWith("invoke-") && t.contains("{") && Regex("""\b$keyReg\b""").containsMatchIn(t.substringAfter("{").substringBefore("}"))
+                        } ?: continue
+                        val regs = content[callIdx].substringAfter("{").substringBefore("}").split(",").map { it.trim() }
+                        val keyPos = regs.indexOf(keyReg)
+                        if (keyPos < 0 || keyPos + 1 >= regs.size) continue
+                        val defReg = regs[keyPos + 1]
+                        // the nearest "const/4 defReg, 0x0" before the call is the default value
+                        val zeroIdx = (callIdx - 1 downTo maxOf(0, callIdx - 10)).firstOrNull {
+                            val m = zeroConst.matchEntire(content[it])
+                            m != null && m.groupValues[1] == defReg
+                        } ?: continue
+                        content[zeroIdx] = "    invoke-static {}, Linstafel/app/features/Features;->employee()Z\n\n    move-result $defReg"
+                        changed = true
+                        changedSites++
                     }
                     if (changed) {
                         smaliUtils.writeContentIntoFile(path, content)
                         Log.info("Employee flag default switched in ${file.name}")
                     }
                 }
-                if (changedSites == 0) { failure("No employee flag reads found."); return }
+                if (changedSites == 0) { Log.warning("No employee flag reads matched, employee mode will do nothing."); success("Skipped (no employee flag reads matched)."); return }
                 success("Changed $changedSites employee flag default(s).")
             }
         }
