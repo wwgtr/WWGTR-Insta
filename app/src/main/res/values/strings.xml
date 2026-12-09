@@ -314,6 +314,20 @@
     <string name="ifl_font_needs_text">This emoji font also contains letters and digits. Choose an app font first, then add the emoji font.</string>
     <string name="ifl_font_error">Could not read the file.</string>
     <string name="ifl_font_was_reset">Font and emoji reset.</string>
+    <!-- DIAGNOSTICS AND SWITCHES -->
+    <string name="ifl_diag_tile">Diagnostics: check that features really run</string>
+    <string name="ifl_diag_title">Diagnostics</string>
+    <string name="ifl_diag_refresh">Refresh</string>
+    <string name="ifl_diag_copy">Copy</string>
+    <string name="ifl_diag_copied">Copied</string>
+    <string name="ifl_shield_on">Screenshot shield: ON (no alerts are sent)</string>
+    <string name="ifl_shield_off">Screenshot shield: OFF (tap to hide screenshot alerts)</string>
+    <string name="ifl_employee_on">Employee mode: ON (restart Instagram to apply)</string>
+    <string name="ifl_employee_off">Employee mode: OFF (restart Instagram to apply)</string>
+    <string name="ifl_section_privacy">PRIVACY</string>
+    <string name="ifl_section_media">MEDIA AND CALLS</string>
+    <string name="ifl_section_look">APPEARANCE</string>
+    <string name="ifl_section_tools">TOOLS</string>
     <!-- CRASH TOAST -->
     <string name="ifl_crash_toast" translatable="false">Instafel crashed, visit Crash Reports for more details.</string>
 </resources>

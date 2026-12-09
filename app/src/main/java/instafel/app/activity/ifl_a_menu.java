@@ -17,6 +17,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import instafel.app.R;
@@ -37,6 +38,7 @@ import instafel.app.utils.InstafelHomeSheet;
 import instafel.app.utils.types.PreferenceKeys;
 import instafel.app.utils.dialog.InstafelDialog;
 import instafel.app.call.CallRecorder;
+import instafel.app.features.Features;
 import instafel.app.font.FontManager;
 import instafel.app.ghost.GhostMode;
 import instafel.app.voice.VoiceBridge;
@@ -78,6 +80,10 @@ public class ifl_a_menu extends AppCompatActivity {
         addMediaSaverTile();
         addCallRecordingTile();
         addFontTiles();
+        addShieldTile();
+        addEmployeeTile();
+        addDiagTile();
+        groupTiles();
 
         findViewById(R.id.ifl_tile_menu_crashlogs).setOnClickListener(v -> GeneralFn.startIntent(ifl_a_menu.this, ifl_a_crash_reports.class));
         findViewById(R.id.ifl_tile_menu_library).setOnClickListener(v -> GeneralFn.startIntent(ifl_a_menu.this, ifl_a_library_menu.class));
@@ -131,11 +137,12 @@ public class ifl_a_menu extends AppCompatActivity {
             Toast.makeText(ifl_a_menu.this, R.string.ifl_font_was_reset, Toast.LENGTH_SHORT).show();
         });
         for (TileCompact t : new TileCompact[]{fontTile, emojiTile, resetTile}) {
+            t.setTag("look");
             ViewGroup.LayoutParams ap = anchor.getLayoutParams();
             ViewGroup.MarginLayoutParams lp = ap instanceof ViewGroup.MarginLayoutParams
                     ? new ViewGroup.MarginLayoutParams((ViewGroup.MarginLayoutParams) ap)
                     : new ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            parent.addView(t, at++, lp);
+            parent.addView(t, parent.indexOfChild(anchor) + 1, lp);
         }
         refreshFontTiles();
     }
@@ -170,12 +177,93 @@ public class ifl_a_menu extends AppCompatActivity {
         }, "IflFontImport").start();
     }
 
+    private TileCompact newTile(View anchor, String group) {
+        TileCompact tile = new TileCompact(this);
+        tile.setTag(group);
+        ViewGroup.LayoutParams ap = anchor.getLayoutParams();
+        ViewGroup.MarginLayoutParams lp = ap instanceof ViewGroup.MarginLayoutParams
+                ? new ViewGroup.MarginLayoutParams((ViewGroup.MarginLayoutParams) ap)
+                : new ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ((ViewGroup) anchor.getParent()).addView(tile, ((ViewGroup) anchor.getParent()).indexOfChild(anchor) + 1, lp);
+        return tile;
+    }
+
+    /** A switch tile that stores its state in Features and shows it in the title. */
+    private void addFeatureTile(final String key, final String group, final int onRes, final int offRes) {
+        View anchor = findViewById(R.id.ifl_tile_menu_misc);
+        if (anchor == null || !(anchor.getParent() instanceof ViewGroup)) return;
+        final TileCompact tile = newTile(anchor, group);
+        tile.setTitleText(getString(Features.get(this, key) ? onRes : offRes));
+        tile.setOnClickListener(v -> {
+            Features.set(ifl_a_menu.this, key, !Features.get(ifl_a_menu.this, key));
+            tile.setTitleText(getString(Features.get(ifl_a_menu.this, key) ? onRes : offRes));
+        });
+    }
+
+    private void addShieldTile() {
+        addFeatureTile(Features.SCREENSHOT_SHIELD, "privacy", R.string.ifl_shield_on, R.string.ifl_shield_off);
+    }
+
+    private void addEmployeeTile() {
+        addFeatureTile(Features.EMPLOYEE, "tools", R.string.ifl_employee_on, R.string.ifl_employee_off);
+    }
+
+    private void addDiagTile() {
+        View anchor = findViewById(R.id.ifl_tile_menu_misc);
+        if (anchor == null || !(anchor.getParent() instanceof ViewGroup)) return;
+        TileCompact tile = newTile(anchor, "tools");
+        tile.setTitleText(getString(R.string.ifl_diag_tile));
+        tile.setOnClickListener(v -> startActivity(new Intent(ifl_a_menu.this, ifl_a_diag.class)));
+    }
+
+    /** Puts the tiles added by this fork into labelled sections, in a fixed order. */
+    private void groupTiles() {
+        View anchor = findViewById(R.id.ifl_tile_menu_misc);
+        if (anchor == null || !(anchor.getParent() instanceof ViewGroup)) return;
+        ViewGroup parent = (ViewGroup) anchor.getParent();
+        String[] order = {"privacy", "media", "look", "tools"};
+        int[] titles = {R.string.ifl_section_privacy, R.string.ifl_section_media, R.string.ifl_section_look, R.string.ifl_section_tools};
+        java.util.List<View> mine = new java.util.ArrayList<>();
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            View c = parent.getChildAt(i);
+            if (c.getTag() instanceof String && java.util.Arrays.asList(order).contains(c.getTag())) mine.add(c);
+        }
+        for (View v : mine) parent.removeView(v);
+        int at = parent.indexOfChild(anchor) + 1;
+        for (int g = 0; g < order.length; g++) {
+            boolean header = false;
+            // tiles were inserted newest first, so walk backwards to keep the order they were added in
+            for (int k = mine.size() - 1; k >= 0; k--) {
+                View v = mine.get(k);
+                if (!order[g].equals(v.getTag())) continue;
+                if (!header) {
+                    parent.addView(sectionHeader(getString(titles[g])), at++);
+                    header = true;
+                }
+                parent.addView(v, at++);
+            }
+        }
+    }
+
+    private TextView sectionHeader(String text) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(12);
+        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        t.setLetterSpacing(0.08f);
+        t.setTextColor(android.graphics.Color.parseColor("#8A94A0"));
+        int h = Math.round(16 * getResources().getDisplayMetrics().density);
+        t.setPadding(h, h, h, Math.round(4 * getResources().getDisplayMetrics().density));
+        return t;
+    }
+
     /** Adds the call recording switch. */
     private void addCallRecordingTile() {
         View anchor = findViewById(R.id.ifl_tile_menu_misc);
         if (anchor == null || !(anchor.getParent() instanceof ViewGroup)) return;
         ViewGroup parent = (ViewGroup) anchor.getParent();
         final TileCompact tile = new TileCompact(this);
+        tile.setTag("media");
         tile.setTitleText(getString(CallRecorder.isEnabled() ? R.string.ifl_call_tile_on : R.string.ifl_call_tile_off));
         tile.setOnClickListener(v -> {
             CallRecorder.setEnabled(ifl_a_menu.this, !CallRecorder.isEnabled());
@@ -194,6 +282,7 @@ public class ifl_a_menu extends AppCompatActivity {
         if (anchor == null || !(anchor.getParent() instanceof ViewGroup)) return;
         ViewGroup parent = (ViewGroup) anchor.getParent();
         TileCompact tile = new TileCompact(this);
+        tile.setTag("media");
         tile.setTitleText(getString(R.string.ifl_media_tile));
         tile.setOnClickListener(v -> startActivity(new Intent(ifl_a_menu.this, ifl_a_media_saver.class)));
         ViewGroup.LayoutParams anchorParams = anchor.getLayoutParams();
@@ -209,6 +298,7 @@ public class ifl_a_menu extends AppCompatActivity {
         if (anchor == null || !(anchor.getParent() instanceof ViewGroup)) return;
         final ViewGroup parent = (ViewGroup) anchor.getParent();
         final TileCompact tile = new TileCompact(this);
+        tile.setTag("privacy");
         updateGhostTitle(tile);
         tile.setOnClickListener(v -> {
             GhostMode.setStoryGhost(ifl_a_menu.this, !GhostMode.isStoryGhost());
@@ -231,6 +321,7 @@ public class ifl_a_menu extends AppCompatActivity {
         if (anchor == null || !(anchor.getParent() instanceof ViewGroup)) return;
         ViewGroup parent = (ViewGroup) anchor.getParent();
         TileCompact tile = new TileCompact(this);
+        tile.setTag("media");
         tile.setTitleText(getString(R.string.ifl_voice_tile_title));
         tile.setOnClickListener(v -> VoiceBridge.pickAudio(ifl_a_menu.this));
         ViewGroup.LayoutParams anchorParams = anchor.getLayoutParams();

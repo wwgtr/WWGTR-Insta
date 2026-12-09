@@ -289,5 +289,19 @@
     <string name="ifl_font_needs_text">خط الإيموجي هذا يحتوي أيضاً على أحرف وأرقام. اختر خط التطبيق أولاً ثم أضف خط الإيموجي.</string>
     <string name="ifl_font_error">تعذّرت قراءة الملف.</string>
     <string name="ifl_font_was_reset">تمت إعادة الخط والإيموجي.</string>
+    <!-- DIAGNOSTICS AND SWITCHES -->
+    <string name="ifl_diag_tile">التشخيص: تأكد أن الميزات تعمل فعلاً</string>
+    <string name="ifl_diag_title">التشخيص</string>
+    <string name="ifl_diag_refresh">تحديث</string>
+    <string name="ifl_diag_copy">نسخ</string>
+    <string name="ifl_diag_copied">تم النسخ</string>
+    <string name="ifl_shield_on">درع لقطة الشاشة: مفعّل (لا تُرسل تنبيهات)</string>
+    <string name="ifl_shield_off">درع لقطة الشاشة: متوقف (اضغط لإخفاء تنبيهات اللقطة)</string>
+    <string name="ifl_employee_on">وضع الموظف: مفعّل (أعد تشغيل إنستغرام للتطبيق)</string>
+    <string name="ifl_employee_off">وضع الموظف: متوقف (أعد تشغيل إنستغرام للتطبيق)</string>
+    <string name="ifl_section_privacy">الخصوصية</string>
+    <string name="ifl_section_media">الوسائط والمكالمات</string>
+    <string name="ifl_section_look">المظهر</string>
+    <string name="ifl_section_tools">الأدوات</string>
     <!-- CRASH TOAST -->
 </resources>
