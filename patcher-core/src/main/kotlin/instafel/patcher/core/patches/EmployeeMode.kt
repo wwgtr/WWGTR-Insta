@@ -24,7 +24,7 @@ class EmployeeMode : InstafelPatch() {
     private val keyLine = Regex("""^\s*const-string(?:/jumbo)?\s+[vp]\d+,\s*"(?:is_employee|IS_EMPLOYEE|IsEmployee)"\s*$""")
     private val zeroConst = Regex("""^\s*const/4\s+([vp]\d+),\s*0x0\s*$""")
 
-    override fun initializeTasks() = mutableListOf(
+    override fun initializeTasks() = mutableListOf<InstafelTask>(
 
         @PInfos.TaskInfo("Make the employee flag default follow the Instafel switch")
         object : InstafelTask() {

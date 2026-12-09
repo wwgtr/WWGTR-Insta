@@ -21,7 +21,7 @@ import instafel.patcher.core.utils.patch.PInfos
 )
 class ScreenshotShield : InstafelPatch() {
 
-    override fun initializeTasks() = mutableListOf(
+    override fun initializeTasks() = mutableListOf<InstafelTask>(
 
         @PInfos.TaskInfo("Silence the screenshot detectors")
         object : InstafelTask() {
