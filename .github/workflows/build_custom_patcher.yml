@@ -58,10 +58,29 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      # Builds ifl-app-<hash>-release.apk, ifl-patcher-<hash>.jar and ifl-patcher-core-<hash>.jar
-      # into .output, then runs `csrc` to regenerate the Instafel sources from the app APK.
-      - name: Build app and patcher, regenerate Instafel sources
-        run: ./gradlew updatePatcherSources --no-daemon --stacktrace
+      # Each stage is explicit (no silent skips). `updatePatcherSources` is avoided on purpose: it
+      # prints a message and still succeeds when .output is incomplete, which hides real failures.
+      - name: Build app APK, patcher jar and core jar
+        run: |
+          set -euo pipefail
+          rm -rf .output && mkdir -p .output
+          ./gradlew :app:generate-app-release :patcher:build-jar :patcher-core:build-jar --no-daemon --stacktrace
+          echo "--- .output ---"
+          ls -la .output
+          ls .output/ifl-app-*.apk .output/ifl-patcher-core-*.jar >/dev/null
+          test -n "$(ls .output/ifl-patcher-*.jar | grep -v 'ifl-patcher-core')"
+
+      - name: Regenerate Instafel sources from the app APK
+        run: |
+          set -euo pipefail
+          cd .output
+          patcher=$(ls ifl-patcher-*.jar | grep -v 'ifl-patcher-core' | head -n 1)
+          apk=$(ls ifl-app-*.apk | head -n 1)
+          java -jar "$patcher" csrc "$apk"
+          tmp="${apk%.apk}_temp"
+          test -d "$tmp" || { echo "::error::$tmp was not created by csrc"; ls -la; exit 1; }
+          ls -la "$tmp"
+          cp -v "$tmp"/* ../patcher-core/src/main/resources/ifl_sources/
 
       - name: Verify the new app code reached the Instafel sources
         run: |
