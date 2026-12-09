@@ -8,8 +8,13 @@ on:
   workflow_dispatch:
     inputs:
       apk_url:
-        description: "Direct URL of an Instagram APK or .apkm/.xapk bundle"
-        required: true
+        description: "Direct URL of an Instagram APK or .apkm/.xapk bundle. Not needed when it is already cached."
+        required: false
+        default: ""
+      cache_key:
+        description: "Name of the cached Instagram APK"
+        required: false
+        default: "459.0.0.0.41"
       dump_files:
         description: "Comma-separated smali paths (relative to the decoded dir) to publish as text"
         required: false
@@ -28,11 +33,19 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - name: Restore cached Instagram APK
+        id: igcache
+        uses: actions/cache@v4
+        with:
+          path: work/instagram.apk
+          key: instagram-apk-${{ inputs.cache_key }}
       - name: Download and merge
+        if: ${{ steps.igcache.outputs.cache-hit != 'true' }}
         env:
           APK_URL: ${{ inputs.apk_url }}
         run: |
           set -euo pipefail
+          test -n "$APK_URL" || { echo "::error::No cached APK and no apk_url given."; exit 1; }
           mkdir -p work/dl work/splits
           wget -q -O work/dl/input.bin "$APK_URL"
           if unzip -l work/dl/input.bin | grep -Eq 'split_config|base\.apk'; then
@@ -43,6 +56,7 @@ jobs:
           else
             cp work/dl/input.bin work/instagram.apk
           fi
+          rm -rf work/dl work/splits
           ls -la work/instagram.apk
       - name: Decode
         run: |

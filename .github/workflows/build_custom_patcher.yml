@@ -12,9 +12,13 @@ on:
   workflow_dispatch:
     inputs:
       apk_url:
-        description: "Direct URL of an Instagram APK or .apkm/.xapk bundle. Leave empty to only build the patcher."
+        description: "Direct URL of an Instagram APK or .apkm/.xapk bundle. Not needed when it is already cached."
         required: false
         default: ""
+      cache_key:
+        description: "Name for the cached Instagram APK (change it to cache a different version)"
+        required: false
+        default: "459.0.0.0.41"
       patches:
         description: "Patch shortnames to run, in order, separated by spaces"
         required: false
@@ -122,29 +126,48 @@ jobs:
           retention-days: 14
 
       # ---------------------------------------------------------------- patching
-      - name: Download Instagram APK (and merge if it is a split bundle)
-        if: ${{ inputs.apk_url != '' }}
+      # The merged Instagram APK is kept in the repository's private Actions cache, so the signed
+      # download link is only needed once. The cache expires after 7 days without use.
+      - name: Restore cached Instagram APK
+        id: igcache
+        uses: actions/cache@v4
+        with:
+          path: work/instagram.apk
+          key: instagram-apk-${{ inputs.cache_key }}
+
+      - name: Prepare Instagram APK
+        id: prep
         env:
           APK_URL: ${{ inputs.apk_url }}
+          CACHE_HIT: ${{ steps.igcache.outputs.cache-hit }}
         run: |
           set -euo pipefail
-          mkdir -p work/dl work/splits
-          wget -q -O work/dl/input.bin "$APK_URL"
-          ls -la work/dl/input.bin
-          if unzip -l work/dl/input.bin | grep -Eq 'split_config|base\.apk'; then
-            echo "Split bundle detected, extracting and merging"
-            unzip -o -q work/dl/input.bin -d work/dl/bundle
-            find work/dl/bundle -name '*.apk' -exec cp {} work/splits/ \;
-            ls -la work/splits
-            wget -q "https://github.com/REAndroid/APKEditor/releases/download/V1.4.5/APKEditor-1.4.5.jar"
-            java -jar APKEditor-1.4.5.jar m -i work/splits -o .output/instagram.apk
-          else
-            cp work/dl/input.bin .output/instagram.apk
+          if [ "$CACHE_HIT" != "true" ]; then
+            if [ -z "$APK_URL" ]; then
+              echo "No cached Instagram APK and no apk_url given: building the patcher only."
+              echo "ready=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            mkdir -p work/dl work/splits
+            wget -q -O work/dl/input.bin "$APK_URL"
+            ls -la work/dl/input.bin
+            if unzip -l work/dl/input.bin | grep -Eq 'split_config|base\.apk'; then
+              echo "Split bundle detected, extracting and merging"
+              unzip -o -q work/dl/input.bin -d work/dl/bundle
+              find work/dl/bundle -name '*.apk' -exec cp {} work/splits/ \;
+              wget -q "https://github.com/REAndroid/APKEditor/releases/download/V1.4.5/APKEditor-1.4.5.jar"
+              java -jar APKEditor-1.4.5.jar m -i work/splits -o work/instagram.apk
+            else
+              cp work/dl/input.bin work/instagram.apk
+            fi
+            rm -rf work/dl work/splits
           fi
+          cp work/instagram.apk .output/instagram.apk
           ls -la .output/instagram.apk
+          echo "ready=true" >> "$GITHUB_OUTPUT"
 
       - name: Initialize project (decompile)
-        if: ${{ inputs.apk_url != '' }}
+        if: ${{ steps.prep.outputs.ready == 'true' }}
         working-directory: .output
         run: |
           set -euo pipefail
@@ -153,7 +176,7 @@ jobs:
           printf '%s\n' '{ "manifestVersion": 1, "productionMode": false, "managerToken": "", "githubPatToken": "", "serverSessionToken": "", "s3AccessKeyId": "", "s3SecretKey": "", "s3ConnectionUrl": "" }' > instagram/config.json
 
       - name: Run patches
-        if: ${{ inputs.apk_url != '' }}
+        if: ${{ steps.prep.outputs.ready == 'true' }}
         working-directory: .output
         env:
           PATCHES: ${{ inputs.patches }}
@@ -168,7 +191,7 @@ jobs:
           fi
 
       - name: Build patched APK
-        if: ${{ inputs.apk_url != '' }}
+        if: ${{ steps.prep.outputs.ready == 'true' }}
         working-directory: .output
         run: |
           set -euo pipefail
@@ -177,7 +200,7 @@ jobs:
           ls -la instagram/build/*.apk
 
       - name: Upload patched Instagram
-        if: ${{ inputs.apk_url != '' }}
+        if: ${{ steps.prep.outputs.ready == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: patched-instagram
@@ -187,7 +210,7 @@ jobs:
           retention-days: 7
 
       - name: Upload patch logs
-        if: ${{ always() && inputs.apk_url != '' }}
+        if: ${{ always() && steps.prep.outputs.ready == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: patch-log
