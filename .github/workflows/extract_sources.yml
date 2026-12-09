@@ -76,6 +76,24 @@ jobs:
             --exclude='*.png' --exclude='*.webp' --exclude='*.jpg' --exclude='*.so' .
           ls -la out
 
+      - name: Collect voice/audio related smali (small bundle)
+        run: |
+          set -euo pipefail
+          mkdir -p cand out
+          grep -rlE 'waveform|audio/mp4|audio/mpeg|audio/aac|VoiceRecord|voice_message|send_voice|AudioRecord|MediaRecorder' \
+            instagram/sources --include='*.smali' | head -600 > cand/list.txt || true
+          wc -l cand/list.txt
+          cp instagram/sources/AndroidManifest.xml cand/ 2>/dev/null || true
+          tar -czf out/voice-candidates.tar.gz -T cand/list.txt -C cand AndroidManifest.xml 2>/dev/null \
+            || tar -czf out/voice-candidates.tar.gz -T cand/list.txt
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-candidates
+          path: out/voice-candidates.tar.gz
+          retention-days: 7
+
       - uses: actions/upload-artifact@v4
         with:
           name: instagram-sources
