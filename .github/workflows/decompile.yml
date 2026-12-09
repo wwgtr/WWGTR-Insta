@@ -58,7 +58,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: work/jadx-out
-          key: jadx-src-${{ inputs.cache_key }}-v1
+          key: jadx-src-${{ inputs.cache_key }}-v2
       - name: Install jadx
         if: ${{ steps.srccache.outputs.cache-hit != 'true' }}
         run: |
@@ -69,18 +69,29 @@ jobs:
         if: ${{ steps.srccache.outputs.cache-hit != 'true' }}
         run: |
           set -uo pipefail
-          export JAVA_OPTS="-Xmx6g"
-          # Errors on single classes are normal for an obfuscated app; keep going.
-          ./jadx/bin/jadx -d work/jadx-out --no-res --no-debug-info --comments-level none \
-            --threads-count 3 --log-level ERROR work/instagram.apk || true
-          find work/jadx-out -name '*.java' | wc -l
+          free -m | head -2
+          MEM=$(free -m | awk '/Mem:/ {print int($2*0.8)}')
+          export JAVA_OPTS="-Xmx${MEM}m"
+          echo "jadx heap: ${MEM}m"
+          # One dex file at a time keeps memory low; a failure in one class or one dex is not fatal.
+          mkdir -p work/dex work/jadx-out
+          unzip -o -q work/instagram.apk 'classes*.dex' -d work/dex
+          for d in work/dex/classes*.dex; do
+            n=$(basename "$d" .dex)
+            echo "== $n"
+            ./jadx/bin/jadx -d "work/jadx-out/$n" --no-res --no-debug-info --comments-level none \
+              --threads-count 2 --log-level ERROR "$d" > "work/$n.log" 2>&1 || true
+            grep -c OutOfMemoryError "work/$n.log" || true
+            du -sh "work/jadx-out/$n" || true
+          done
+          echo "java files: $(find work/jadx-out -name '*.java' | wc -l)"
           du -sh work/jadx-out
       - name: Save decompiled source
         if: ${{ steps.srccache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4
         with:
           path: work/jadx-out
-          key: jadx-src-${{ inputs.cache_key }}-v1
+          key: jadx-src-${{ inputs.cache_key }}-v2
       - name: Search
         env:
           PATTERNS: ${{ inputs.grep }}
@@ -90,13 +101,13 @@ jobs:
           MAXN: ${{ inputs.max_per_pattern }}
         run: |
           set -uo pipefail
-          SRC=work/jadx-out/sources
+          SRC=work/jadx-out
           mkdir -p work/out/jsrc
           : > work/out/search.txt
           echo "java files: $(find $SRC -name '*.java' | wc -l)" >> work/out/search.txt
           if [ -n "$PATTERNS" ]; then
             echo "$PATTERNS" | sed 's/;;/\n/g' | while IFS= read -r pat; do
-              pat=$(echo "$pat" | xargs -0 echo -n)
+              pat=$(echo "$pat" | sed 's/^ *//;s/ *$//')
               [ -z "$pat" ] && continue
               {
                 echo
@@ -111,15 +122,16 @@ jobs:
           if [ -n "$NAMES" ]; then
             IFS=',' read -ra N <<< "$NAMES"
             for n in "${N[@]}"; do
-              n=$(echo "$n" | xargs); [ -z "$n" ] && continue
+              n=$(echo "$n" | sed 's/^ *//;s/ *$//'); [ -z "$n" ] && continue
               { echo; echo "===== FILES NAMED *$n*"; find $SRC -name "*$n*.java" | sed "s|$SRC/||" | head -80; } >> work/out/search.txt
             done
           fi
           if [ -n "$CLASSES" ]; then
             IFS=',' read -ra C <<< "$CLASSES"
             for c in "${C[@]}"; do
-              c=$(echo "$c" | xargs); [ -z "$c" ] && continue
-              if [ -f "$SRC/$c" ]; then cp "$SRC/$c" "work/out/jsrc/$(echo "$c" | tr '/' '_')"; else echo "missing class: $c" >> work/out/search.txt; fi
+              c=$(echo "$c" | sed 's/^ *//;s/ *$//'); [ -z "$c" ] && continue
+              f=$(find $SRC -path "*sources/$c" | head -1)
+              if [ -n "$f" ]; then cp "$f" "work/out/jsrc/$(echo "$c" | tr '/' '_')"; else echo "missing class: $c" >> work/out/search.txt; fi
             done
           fi
           wc -c work/out/search.txt; du -sh work/out/jsrc
