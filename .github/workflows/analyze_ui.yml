@@ -10,6 +10,10 @@ on:
       apk_url:
         description: "Direct URL of an Instagram APK or .apkm/.xapk bundle"
         required: true
+      dump_files:
+        description: "Comma-separated smali paths (relative to the decoded dir) to publish as text"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -48,6 +52,19 @@ jobs:
           ls work/decoded | head -30
       - name: Index
         run: python3 -I tools/analyze_ui.py work/decoded work/out
+      - name: Collect requested smali files
+        env:
+          DUMP: ${{ inputs.dump_files }}
+        run: |
+          set -euo pipefail
+          mkdir -p work/out/smali
+          IFS=',' read -ra F <<< "$DUMP"
+          for f in "${F[@]}"; do
+            f=$(echo "$f" | xargs)
+            [ -z "$f" ] && continue
+            if [ -f "work/decoded/$f" ]; then cp "work/decoded/$f" "work/out/smali/$(echo "$f" | tr '/' '_')"; else echo "missing: $f"; fi
+          done
+          du -sh work/out/smali
       - name: Publish results to analysis-out
         run: |
           set -euo pipefail
@@ -56,6 +73,6 @@ jobs:
           git checkout --orphan analysis-out
           git rm -rf -q . || true
           cp -r work/out/. .
-          git add ids.txt id_users.txt strings.txt
+          git add -A
           git commit -q -m "UI analysis output"
           git push -f origin analysis-out
