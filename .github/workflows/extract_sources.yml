@@ -88,6 +88,30 @@ jobs:
             || tar -czf out/voice-candidates.tar.gz -T cand/list.txt
           ls -la out
 
+      - name: Collect voice recorder chain (targeted bundle)
+        run: |
+          set -euo pipefail
+          S=instagram/sources
+          mkdir -p chain out
+          {
+            # classes the Opus recorder controller depends on
+            find "$S" -regextype posix-extended -regex '.*/X/(0ZZc|0oDT|0kDi|0Hip|0inL|0oDb|0oR9|0oR8|0B4u|0oWv|0V7s|0U46|0oDH|010W)\.smali'
+            # native recorder wrapper and direct voice packages
+            find "$S" -path '*com/meta/vm*' -name '*.smali'
+            find "$S" -path '*com/instagram/direct/voice*' -name '*.smali'
+            # who uses the recorder controller (UI / send path)
+            grep -rlE 'LX/0Hip;|LX/0V7s;|LX/0U46;|LX/0ZZc;|Lcom/meta/vm/VoiceMessageRecorder' "$S" --include='*.smali' | head -250
+          } | sort -u > chain/list.txt
+          wc -l chain/list.txt
+          tar -czf out/voice-chain.tar.gz -T chain/list.txt
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-chain
+          path: out/voice-chain.tar.gz
+          retention-days: 7
+
       - uses: actions/upload-artifact@v4
         with:
           name: voice-candidates
