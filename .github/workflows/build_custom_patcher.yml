@@ -148,8 +148,8 @@ jobs:
         working-directory: .output
         run: |
           set -euo pipefail
-          hash=$(ls ifl-patcher-core-*.jar | head -n 1 | sed -E 's/ifl-patcher-core-(.*)\.jar/\1/')
-          java -jar "ifl-patcher-${hash}.jar" init instagram.apk
+          patcher=$(ls ifl-patcher-*.jar | grep -v 'ifl-patcher-core' | head -n 1)
+          java -jar "$patcher" init instagram.apk
           printf '%s\n' '{ "manifestVersion": 1, "productionMode": false, "managerToken": "", "githubPatToken": "", "serverSessionToken": "", "s3AccessKeyId": "", "s3SecretKey": "", "s3ConnectionUrl": "" }' > instagram/config.json
 
       - name: Run patches
@@ -159,9 +159,9 @@ jobs:
           PATCHES: ${{ inputs.patches }}
         run: |
           set -euo pipefail
-          hash=$(ls ifl-patcher-core-*.jar | head -n 1 | sed -E 's/ifl-patcher-core-(.*)\.jar/\1/')
+          patcher=$(ls ifl-patcher-*.jar | grep -v 'ifl-patcher-core' | head -n 1)
           # shellcheck disable=SC2086
-          java -jar "ifl-patcher-${hash}.jar" run instagram $PATCHES 2>&1 | tee ../patch-run.log
+          java -jar "$patcher" run instagram $PATCHES 2>&1 | tee ../patch-run.log
           if grep -q 'FAILURE:' ../patch-run.log; then
             echo "::error::A patch task reported FAILURE, see the patch-log artifact."
             exit 1
@@ -172,8 +172,8 @@ jobs:
         working-directory: .output
         run: |
           set -euo pipefail
-          hash=$(ls ifl-patcher-core-*.jar | head -n 1 | sed -E 's/ifl-patcher-core-(.*)\.jar/\1/')
-          java -jar "ifl-patcher-${hash}.jar" build instagram 2>&1 | tee ../patch-build.log
+          patcher=$(ls ifl-patcher-*.jar | grep -v 'ifl-patcher-core' | head -n 1)
+          java -jar "$patcher" build instagram 2>&1 | tee ../patch-build.log
           ls -la instagram/build/*.apk
 
       - name: Upload patched Instagram
