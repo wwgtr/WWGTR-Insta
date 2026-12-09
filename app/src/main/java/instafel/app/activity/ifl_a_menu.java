@@ -107,7 +107,7 @@ public class ifl_a_menu extends AppCompatActivity {
         if (anchor == null || !(anchor.getParent() instanceof ViewGroup)) return;
         ViewGroup parent = (ViewGroup) anchor.getParent();
         TileCompact tile = new TileCompact(this);
-        tile.setTitleText("Send audio file as voice message");
+        tile.setTitleText(getString(R.string.ifl_voice_tile_title));
         tile.setOnClickListener(v -> VoiceBridge.pickAudio(ifl_a_menu.this));
         ViewGroup.LayoutParams anchorParams = anchor.getLayoutParams();
         ViewGroup.MarginLayoutParams params = anchorParams instanceof ViewGroup.MarginLayoutParams

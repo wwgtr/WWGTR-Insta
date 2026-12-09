@@ -9,6 +9,7 @@ import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.widget.Toast;
 
+import instafel.app.R;
 import instafel.app.activity.ifl_a_voice_picker;
 
 import java.lang.ref.WeakReference;
@@ -77,7 +78,7 @@ public final class VoiceBridge {
                 public boolean onLongClick(View v) {
                     Context ctx = v.getContext();
                     if (!isReady()) {
-                        toast(ctx.getApplicationContext(), "Voice upload is not ready yet.");
+                        toast(ctx.getApplicationContext(), R.string.ifl_voice_not_ready);
                         return true;
                     }
                     v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
@@ -106,7 +107,7 @@ public final class VoiceBridge {
         if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) return true;
 
         if (!isReady()) {
-            toast(activity.getApplicationContext(), "Open a chat in Instagram first, then try again.");
+            toast(activity.getApplicationContext(), R.string.ifl_voice_not_ready);
             return true;
         }
 
@@ -119,13 +120,13 @@ public final class VoiceBridge {
         } catch (Throwable ignored) {
             // Not every provider offers persistable grants; the one-shot grant is enough here.
         }
-        toast(app, "Converting audio...");
+        toast(app, R.string.ifl_voice_converting);
         VoiceMessageConverter.convertAsync(app, uri, VoiceMessageConverter.DEFAULT_MAX_DURATION_MS,
                 new VoiceMessageConverter.Callback() {
                     @Override
                     public void onSuccess(VoiceMessageConverter.Result result) {
                         if (result.durationMs < MIN_DURATION_MS) {
-                            toast(app, "Audio is too short (minimum 1 second).");
+                            toast(app, R.string.ifl_voice_too_short);
                             return;
                         }
                         Sender s = sender;
@@ -133,18 +134,22 @@ public final class VoiceBridge {
                         try {
                             ok = s != null && s.send(result.file.getAbsolutePath(), (int) result.durationMs, result.levels);
                         } catch (Throwable t) {
-                            toast(app, "Send failed: " + t.getClass().getSimpleName());
+                            toast(app, app.getString(R.string.ifl_voice_send_failed, t.getClass().getSimpleName()));
                             return;
                         }
-                        toast(app, ok ? "Sent as voice message." : "Open a chat in Instagram first, then try again.");
+                        toast(app, ok ? R.string.ifl_voice_sent : R.string.ifl_voice_not_ready);
                     }
 
                     @Override
                     public void onError(Exception error) {
-                        toast(app, "Could not convert this file: " + error.getMessage());
+                        toast(app, app.getString(R.string.ifl_voice_convert_error, String.valueOf(error.getMessage())));
                     }
                 });
         return true;
+    }
+
+    private static void toast(Context c, int resId) {
+        toast(c, c.getString(resId));
     }
 
     private static void toast(Context c, String msg) {

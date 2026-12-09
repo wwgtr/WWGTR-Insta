@@ -272,6 +272,14 @@
     <string name="ifl_d5_05">Join Instafel Community</string>
     <string name="ifl_d5_06">Restart Instagram</string>
 
+    <!-- VOICE FROM FILE -->
+    <string name="ifl_voice_tile_title">Send audio file as voice message</string>
+    <string name="ifl_voice_not_ready">Open a chat in Instagram first, then try again.</string>
+    <string name="ifl_voice_converting">Converting audio…</string>
+    <string name="ifl_voice_too_short">Audio is too short (minimum 1 second).</string>
+    <string name="ifl_voice_send_failed">Send failed: %1$s</string>
+    <string name="ifl_voice_sent">Sent as voice message.</string>
+    <string name="ifl_voice_convert_error">Could not convert this file: %1$s</string>
     <!-- CRASH TOAST -->
     <string name="ifl_crash_toast" translatable="false">Instafel crashed, visit Crash Reports for more details.</string>
 </resources>

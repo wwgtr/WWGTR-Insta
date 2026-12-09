@@ -247,5 +247,13 @@
     <string name="ifl_d5_04">Open IG Experiment Options</string>
     <string name="ifl_d5_05">Join Instafel Community</string>
     <string name="ifl_d5_06">Restart Instagram</string>
+    <!-- VOICE FROM FILE -->
+    <string name="ifl_voice_tile_title">إرسال ملف صوتي كبصمة</string>
+    <string name="ifl_voice_not_ready">افتح محادثة في إنستغرام أولًا ثم أعد المحاولة.</string>
+    <string name="ifl_voice_converting">جارٍ تحويل الصوت…</string>
+    <string name="ifl_voice_too_short">المقطع قصير جدًا (الحد الأدنى ثانية واحدة).</string>
+    <string name="ifl_voice_send_failed">فشل الإرسال: %1$s</string>
+    <string name="ifl_voice_sent">تم الإرسال كبصمة صوتية.</string>
+    <string name="ifl_voice_convert_error">تعذّر تحويل هذا الملف: %1$s</string>
     <!-- CRASH TOAST -->
 </resources>
