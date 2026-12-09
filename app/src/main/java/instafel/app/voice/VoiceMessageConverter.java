@@ -19,7 +19,7 @@ import java.util.ArrayDeque;
 
 /**
  * Converts any audio file the device can decode (mp3, ogg, wav, m4a, opus, flac...) into a
- * mono 44.1 kHz AAC-LC .m4a file, plus a waveform and duration, i.e. the data a voice
+ * mono 44.1 kHz AAC-LC file in an MP4 container (.mp4, the format of Instagram's mode-0 voice recorder), plus a waveform and duration, i.e. the data a voice
  * message needs. Pure Android framework APIs, no external libraries.
  *
  * Call {@link #convert} from a background thread, or use {@link #convertAsync}.
@@ -40,13 +40,15 @@ public final class VoiceMessageConverter {
     public static final class Result {
         public final File file;
         public final long durationMs;
-        public final int[] waveform; // values 0..100
+        public final int[] waveform; // values 0..100, fixed number of bars (for previews)
+        public final float[] levels; // values 0..1, one per ~100 ms (what Instagram's recorder produces)
         public final String mimeType = OUT_MIME;
 
-        Result(File file, long durationMs, int[] waveform) {
+        Result(File file, long durationMs, int[] waveform, float[] levels) {
             this.file = file;
             this.durationMs = durationMs;
             this.waveform = waveform;
+            this.levels = levels;
         }
     }
 
@@ -83,7 +85,7 @@ public final class VoiceMessageConverter {
         if (!outDir.exists() && !outDir.mkdirs()) {
             throw new IOException("Cannot create " + outDir);
         }
-        File outFile = new File(outDir, "ifl_voice_" + System.currentTimeMillis() + ".m4a");
+        File outFile = new File(outDir, "ifl_voice_" + System.currentTimeMillis() + "_voice_message.mp4");
 
         MediaExtractor extractor = new MediaExtractor();
         MediaCodec decoder = null;
@@ -269,7 +271,8 @@ public final class VoiceMessageConverter {
             }
 
             long durationMs = samplesToEncoder * 1000L / OUT_SAMPLE_RATE;
-            Result result = new Result(outFile, durationMs, waveform.build(waveformBars));
+            float[] levels = waveform.buildLevels();
+            Result result = new Result(outFile, durationMs, waveform.build(waveformBars), levels);
             success = true;
             return result;
         } finally {

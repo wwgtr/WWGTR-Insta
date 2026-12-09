@@ -83,12 +83,31 @@ public final class PcmUtils {
             }
         }
 
-        public int[] build(int bars) {
+        private void flushPartialWindow() {
             if (inWindow > 0) {
                 peaks.add(curPeak);
                 inWindow = 0;
                 curPeak = 0;
             }
+        }
+
+        /**
+         * One level per ~100 ms window, mapped the way Instagram maps its own recorder amplitude:
+         * clamp(0.25 * ln(peak) - 1.5807, 0, 1). Values are in 0..1.
+         */
+        public float[] buildLevels() {
+            flushPartialWindow();
+            float[] out = new float[peaks.size()];
+            for (int i = 0; i < out.length; i++) {
+                int p = peaks.get(i);
+                double v = p <= 0 ? 0.0 : 0.25 * Math.log(p) - 1.5807;
+                out[i] = (float) Math.max(0.0, Math.min(1.0, v));
+            }
+            return out;
+        }
+
+        public int[] build(int bars) {
+            flushPartialWindow();
             int[] out = new int[bars];
             if (peaks.isEmpty() || bars <= 0) return out;
             int max = 1;

@@ -13,8 +13,10 @@ import static instafel.app.utils.localization.LocalizationUtils.updateIflLocale;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Toast;
 
 import instafel.app.R;
@@ -26,6 +28,7 @@ import instafel.app.activity.devmode.ifl_a_devmode;
 import instafel.app.activity.library.ifl_a_library_menu;
 import instafel.app.InstafelEnv;
 import instafel.app.managers.PreferenceManager;
+import instafel.app.ui.TileCompact;
 import instafel.app.ui.TileSocials;
 import instafel.app.utils.GeneralFn;
 import instafel.app.utils.InitializeInstafel;
@@ -33,6 +36,7 @@ import instafel.app.utils.InstafelAdminUser;
 import instafel.app.utils.InstafelHomeSheet;
 import instafel.app.utils.types.PreferenceKeys;
 import instafel.app.utils.dialog.InstafelDialog;
+import instafel.app.voice.VoiceBridge;
 
 public class ifl_a_menu extends AppCompatActivity {
     @Override
@@ -66,6 +70,8 @@ public class ifl_a_menu extends AppCompatActivity {
             }
         }
 
+        addSendAudioTile();
+
         findViewById(R.id.ifl_tile_menu_crashlogs).setOnClickListener(v -> GeneralFn.startIntent(ifl_a_menu.this, ifl_a_crash_reports.class));
         findViewById(R.id.ifl_tile_menu_library).setOnClickListener(v -> GeneralFn.startIntent(ifl_a_menu.this, ifl_a_library_menu.class));
         findViewById(R.id.ifl_tile_menu_misc).setOnClickListener(v -> GeneralFn.startIntent(ifl_a_menu.this, ifl_a_misc.class));
@@ -93,6 +99,27 @@ public class ifl_a_menu extends AppCompatActivity {
             }
             return false;
         });
+    }
+
+    /** Adds "Send audio file as voice message" under the Misc tile, without touching the layout XML. */
+    private void addSendAudioTile() {
+        View anchor = findViewById(R.id.ifl_tile_menu_misc);
+        if (anchor == null || !(anchor.getParent() instanceof ViewGroup)) return;
+        ViewGroup parent = (ViewGroup) anchor.getParent();
+        TileCompact tile = new TileCompact(this);
+        tile.setTitleText("Send audio file as voice message");
+        tile.setOnClickListener(v -> VoiceBridge.pickAudio(ifl_a_menu.this));
+        ViewGroup.LayoutParams anchorParams = anchor.getLayoutParams();
+        ViewGroup.MarginLayoutParams params = anchorParams instanceof ViewGroup.MarginLayoutParams
+                ? new ViewGroup.MarginLayoutParams((ViewGroup.MarginLayoutParams) anchorParams)
+                : new ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        parent.addView(tile, parent.indexOfChild(anchor) + 1, params);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        VoiceBridge.handleActivityResult(this, requestCode, resultCode, data);
     }
 
     public void openAdminDashboard() {
