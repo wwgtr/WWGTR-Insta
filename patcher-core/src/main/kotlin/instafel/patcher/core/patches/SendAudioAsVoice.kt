@@ -255,6 +255,83 @@ class SendAudioAsVoice : InstafelPatch() {
                 smaliUtils.writeContentIntoFile(controllerFile.absolutePath, content)
                 success("Controller registration injected.")
             }
+        },
+
+        @PInfos.TaskInfo("Add long-press shortcut on the chat gallery button")
+        object : InstafelTask() {
+            private val hookCall =
+                "invoke-static {%s}, Linstafel/app/voice/VoiceBridge;->attachLongPress(Landroid/view/View;)V"
+
+            override fun execute() {
+                // Optional convenience: the Instafel menu entry works without it, so every
+                // problem here is reported as a warning instead of failing the whole patch.
+                val publicXml = File(Utils.mergePaths(Env.PROJECT_DIR, "sources", "res", "values", "public.xml"))
+                val galleryId = if (publicXml.exists()) {
+                    Regex("""<public\s+type="id"\s+name="row_thread_composer_button_gallery"\s+id="(0x[0-9a-fA-F]+)"""")
+                        .find(publicXml.readText())?.groupValues?.get(1)?.lowercase()
+                } else null
+                if (galleryId == null) {
+                    Log.warning("Gallery button id not found in public.xml, long-press shortcut skipped.")
+                    success("Skipped (id not found).")
+                    return
+                }
+
+                val search = runBlocking {
+                    SearchUtils.getFileContainsAllCords(smaliUtils, listOf(listOf("const", galleryId)))
+                }
+                val candidates = when (search) {
+                    is FileSearchResult.Success -> listOf(search.file)
+                    is FileSearchResult.NotFound -> search.matchedFiles
+                }
+
+                val constRegex = Regex("""^\s*const(?:/\d+)?\s+(\w+),\s+${Regex.escape(galleryId)}\s*$""", RegexOption.IGNORE_CASE)
+                val moveRegex = Regex("""^\s*move-result-object\s+(v\d+)\s*$""")
+                var injected = 0
+
+                for (file in candidates) {
+                    val content = smaliUtils.getSmaliFileContent(file.absolutePath).toMutableList()
+                    if (content.any { it.contains("VoiceBridge;->attachLongPress") }) {
+                        injected++
+                        continue
+                    }
+                    var changed = false
+                    var i = 0
+                    while (i < content.size) {
+                        if (!constRegex.matches(content[i])) { i++; continue }
+                        val window = (i + 1 until minOf(i + 10, content.size)).filter { content[it].isNotBlank() }
+                        val find = window.firstOrNull {
+                            content[it].contains("Landroid/view/View;->findViewById(I)Landroid/view/View;")
+                        }
+                        val move = find?.let { f -> window.firstOrNull { it > f && moveRegex.matches(content[it]) } }
+                        val reg = move?.let { moveRegex.find(content[it])!!.groupValues[1] }
+                        // Only the real gallery ImageView is cast to ColorFilterAlphaImageView; that cast
+                        // is what tells it apart from other lookups of the same id.
+                        val cast = if (reg != null) window.firstOrNull {
+                            it > move!! && content[it].trim().startsWith("check-cast $reg, Lcom/instagram/common/ui/colorfilter/ColorFilterAlphaImageView;")
+                        } else null
+                        val regNumber = reg?.drop(1)?.toIntOrNull()
+                        if (cast != null && regNumber != null && regNumber <= 15) {
+                            content.add(cast + 1, "\n    " + hookCall.format(reg) + "\n")
+                            changed = true
+                            i = cast + 3
+                        } else {
+                            i++
+                        }
+                    }
+                    if (changed) {
+                        smaliUtils.writeContentIntoFile(file.absolutePath, content)
+                        injected++
+                        Log.info("Long-press hook added in ${file.name}")
+                    }
+                }
+
+                if (injected == 0) {
+                    Log.warning("Gallery button lookup not recognised, long-press shortcut skipped.")
+                    success("Skipped (pattern not found).")
+                } else {
+                    success("Long-press shortcut added in $injected class(es).")
+                }
+            }
         }
     )
 }

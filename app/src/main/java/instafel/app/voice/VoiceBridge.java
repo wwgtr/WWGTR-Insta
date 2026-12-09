@@ -1,9 +1,15 @@
 package instafel.app.voice;
 
 import android.app.Activity;
+import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
 import android.net.Uri;
+import android.view.HapticFeedbackConstants;
+import android.view.View;
 import android.widget.Toast;
+
+import instafel.app.activity.ifl_a_voice_picker;
 
 import java.lang.ref.WeakReference;
 
@@ -59,24 +65,67 @@ public final class VoiceBridge {
         activity.startActivityForResult(intent, REQUEST_PICK_AUDIO);
     }
 
+    /**
+     * Makes a long press on {@code view} (Instagram's chat gallery button) open the audio picker.
+     * Called from smali injected by the patch, so it must never throw and must accept null.
+     */
+    public static void attachLongPress(final View view) {
+        if (view == null) return;
+        try {
+            view.setOnLongClickListener(new View.OnLongClickListener() {
+                @Override
+                public boolean onLongClick(View v) {
+                    Context ctx = v.getContext();
+                    if (!isReady()) {
+                        toast(ctx.getApplicationContext(), "Voice upload is not ready yet.");
+                        return true;
+                    }
+                    v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                    Intent intent = new Intent(ctx, ifl_a_voice_picker.class);
+                    if (unwrapActivity(ctx) == null) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    ctx.startActivity(intent);
+                    return true;
+                }
+            });
+        } catch (Throwable ignored) {
+            // Never break Instagram's own UI because of this optional shortcut.
+        }
+    }
+
+    private static Activity unwrapActivity(Context c) {
+        while (c instanceof ContextWrapper) {
+            if (c instanceof Activity) return (Activity) c;
+            c = ((ContextWrapper) c).getBaseContext();
+        }
+        return null;
+    }
+
     /** @return true if the request code belonged to this feature. */
     public static boolean handleActivityResult(final Activity activity, int requestCode, int resultCode, Intent data) {
         if (requestCode != REQUEST_PICK_AUDIO) return false;
         if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) return true;
 
         if (!isReady()) {
-            toast(activity, "Open a chat in Instagram first, then try again.");
+            toast(activity.getApplicationContext(), "Open a chat in Instagram first, then try again.");
             return true;
         }
 
         Uri uri = data.getData();
-        toast(activity, "Converting audio...");
-        VoiceMessageConverter.convertAsync(activity, uri, VoiceMessageConverter.DEFAULT_MAX_DURATION_MS,
+        // The picker activity may finish right after this returns, so work with the application
+        // context and keep read access to the file for as long as the conversion needs it.
+        final Context app = activity.getApplicationContext();
+        try {
+            activity.getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (Throwable ignored) {
+            // Not every provider offers persistable grants; the one-shot grant is enough here.
+        }
+        toast(app, "Converting audio...");
+        VoiceMessageConverter.convertAsync(app, uri, VoiceMessageConverter.DEFAULT_MAX_DURATION_MS,
                 new VoiceMessageConverter.Callback() {
                     @Override
                     public void onSuccess(VoiceMessageConverter.Result result) {
                         if (result.durationMs < MIN_DURATION_MS) {
-                            toast(activity, "Audio is too short (minimum 1 second).");
+                            toast(app, "Audio is too short (minimum 1 second).");
                             return;
                         }
                         Sender s = sender;
@@ -84,21 +133,21 @@ public final class VoiceBridge {
                         try {
                             ok = s != null && s.send(result.file.getAbsolutePath(), (int) result.durationMs, result.levels);
                         } catch (Throwable t) {
-                            toast(activity, "Send failed: " + t.getClass().getSimpleName());
+                            toast(app, "Send failed: " + t.getClass().getSimpleName());
                             return;
                         }
-                        toast(activity, ok ? "Sent as voice message." : "Open a chat in Instagram first, then try again.");
+                        toast(app, ok ? "Sent as voice message." : "Open a chat in Instagram first, then try again.");
                     }
 
                     @Override
                     public void onError(Exception error) {
-                        toast(activity, "Could not convert this file: " + error.getMessage());
+                        toast(app, "Could not convert this file: " + error.getMessage());
                     }
                 });
         return true;
     }
 
-    private static void toast(Activity a, String msg) {
-        Toast.makeText(a, msg, Toast.LENGTH_LONG).show();
+    private static void toast(Context c, String msg) {
+        Toast.makeText(c, msg, Toast.LENGTH_LONG).show();
     }
 }
