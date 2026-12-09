@@ -31,6 +31,11 @@ str_pat = re.compile(r'const-string(?:/jumbo)? [vp]\d+, "([^"]*(?:voice|audio|do
 hex_pat = re.compile(r"0x7f[0-9a-f]{6}")
 seen_pat = re.compile(r'const-string(?:/jumbo)? [vp]\d+, "([^"]*(?:/seen/?|mark_seen|mark_as_seen|mark_as_read|seen_state|story_seen|reel_seen|viewed_reels|read_receipt|typing_indicator|stories/reel|reel_media_seen|media/seen)[^"]*)"', re.I)
 by_seen = collections.defaultdict(list)
+call_pats = ["Landroid/media/AudioRecord;->read", "Landroid/media/AudioTrack;->write", "Landroid/media/AudioRecord;-><init>",
+             "Landroid/media/AudioTrack;-><init>", "Landroid/media/AudioTrack$Builder", "Landroid/media/AudioRecord$Builder",
+             "JavaAudioDeviceModule", "WebRtcAudioRecord", "WebRtcAudioTrack", "org/webrtc/audio", "Lcom/facebook/webrtc",
+             "AAudio", "Landroid/media/projection/MediaProjection;->"]
+by_call = collections.defaultdict(list)
 by_id = collections.defaultdict(list)
 by_str = collections.defaultdict(list)
 for sd in smali_dirs:
@@ -43,6 +48,8 @@ for sd in smali_dirs:
             except Exception: continue
             for h in set(x.lower() for x in hex_pat.findall(t)):
                 if h in ids: by_id[h].append(rel)
+            for cp in call_pats:
+                if cp in t: by_call[cp].append(rel)
             for s in set(seen_pat.findall(t)):
                 by_seen[s[:120]].append(rel)
             for s in set(str_pat.findall(t)):
@@ -60,4 +67,8 @@ with open(os.path.join(out, "strings_seen.txt"), "w") as f:
     for s_ in sorted(by_seen):
         fl = by_seen[s_]
         f.write(f"{s_!r} ({len(fl)}): " + ", ".join(fl[:5]) + "\n")
+with open(os.path.join(out, "calls.txt"), "w") as f:
+    for cp in call_pats:
+        fl = by_call.get(cp, [])
+        f.write(f"{cp} ({len(fl)}): " + ", ".join(fl[:25]) + "\n")
 print("done")
