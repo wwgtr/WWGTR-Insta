@@ -34,7 +34,11 @@ by_seen = collections.defaultdict(list)
 call_pats = ["Landroid/media/AudioRecord;->read", "Landroid/media/AudioTrack;->write", "Landroid/media/AudioRecord;-><init>",
              "Landroid/media/AudioTrack;-><init>", "Landroid/media/AudioTrack$Builder", "Landroid/media/AudioRecord$Builder",
              "JavaAudioDeviceModule", "WebRtcAudioRecord", "WebRtcAudioTrack", "org/webrtc/audio", "Lcom/facebook/webrtc",
-             "AAudio", "Landroid/media/projection/MediaProjection;->"]
+             "AAudio", "Landroid/media/projection/MediaProjection;->",
+             "Landroid/graphics/Typeface;->create", "Landroid/graphics/Typeface;->createFromAsset", "Landroid/graphics/Typeface;->createFromFile",
+             "Landroid/graphics/Typeface;->setDefault", "Landroid/content/res/Resources;->getFont", "Landroidx/core/content/res/ResourcesCompat;->getFont",
+             "Landroid/widget/TextView;->setTypeface", "Landroidx/emoji2/text/EmojiCompat", "Landroidx/emoji/text/EmojiCompat",
+             "Landroid/graphics/Paint;->setTypeface", "Landroid/text/TextPaint;->setTypeface"]
 by_call = collections.defaultdict(list)
 by_id = collections.defaultdict(list)
 by_str = collections.defaultdict(list)
