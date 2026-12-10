@@ -1,0 +1,409 @@
+java files: 222388
+
+===== PATTERN: double_tap
+--- files with matches (count per file, top 40)
+classes4/sources/X/C01BR.java:3
+classes2/sources/X/C02tM.java:3
+classes/sources/X/C02cy.java:3
+classes3/sources/X/C04gN.java:2
+classes3/sources/X/C046A.java:2
+classes22/sources/X/EnumC02970gHq.java:2
+classes2/sources/X/C06zK.java:2
+classes14/sources/X/C0CRF.java:2
+classes7/sources/X/C071v.java:1
+classes7/sources/X/C0040070u.java:1
+classes5/sources/X/C0ASx.java:1
+classes5/sources/X/C0007014t.java:1
+classes5/sources/X/AbstractC07250Jcd.java:1
+classes4/sources/X/C09v6.java:1
+classes4/sources/X/C09k1.java:1
+classes4/sources/X/C09h7.java:1
+classes4/sources/X/C09h6.java:1
+classes4/sources/X/C06ZI.java:1
+classes4/sources/X/C02Fs.java:1
+classes4/sources/X/AnonymousClass0027.java:1
+classes3/sources/X/AnonymousClass0018.java:1
+classes25/sources/X/C0f1R.java:1
+classes25/sources/X/C0ew5.java:1
+classes24/sources/X/C0pOK.java:1
+classes24/sources/X/C0lZy.java:1
+classes22/sources/X/C0WXX.java:1
+classes22/sources/X/C0W6C.java:1
+classes2/sources/com/instagram/quickpromotion/intf/Trigger.java:1
+classes2/sources/X/C02qP.java:1
+classes19/sources/X/C0ffa.java:1
+classes19/sources/X/C0YRs.java:1
+classes19/sources/X/C0Trq.java:1
+classes19/sources/X/C07590hdZ.java:1
+classes14/sources/X/C0myf.java:1
+classes14/sources/X/C0TXM.java:1
+classes14/sources/X/AnonymousClass0821.java:1
+classes/sources/X/AnonymousClass0000.java:1
+--- matching lines (max 12)
+classes22/sources/X/EnumC02970gHq.java-1-package X;
+classes22/sources/X/EnumC02970gHq.java-2-
+classes22/sources/X/EnumC02970gHq.java-3-public enum EnumC02970gHq implements 01aD {
+classes22/sources/X/EnumC02970gHq.java:4:    DOUBLE_TAP("double_tap"),
+classes22/sources/X/EnumC02970gHq.java:5:    DOUBLE_TAP_REPLY_SHEET("double_tap_reply_sheet"),
+classes22/sources/X/EnumC02970gHq.java-6-    HEART_ICON("heart_icon"),
+classes22/sources/X/EnumC02970gHq.java-7-    LONG_PRESS("long_press"),
+classes22/sources/X/EnumC02970gHq.java-8-    REPLY_SHEET("reply_sheet");
+--
+classes22/sources/X/C0W6C.java-178-
+classes22/sources/X/C0W6C.java-179-    @Override
+classes22/sources/X/C0W6C.java-180-    public final void G1h(021Y r2) {
+classes22/sources/X/C0W6C.java:181:        C0leP.A00("double_tap");
+classes22/sources/X/C0W6C.java-182-        C0lO1.A02.A00();
+classes22/sources/X/C0W6C.java-183-    }
+classes22/sources/X/C0W6C.java-184-
+--
+classes22/sources/X/C0WXX.java-304-        Object obj;
+classes22/sources/X/C0WXX.java-305-        C0WYG c0wyg;
+classes22/sources/X/C0WXX.java-306-        01KH.A0c(str, 0);
+classes22/sources/X/C0WXX.java:307:        if (A06(str, "like_double_tap")) {
+classes22/sources/X/C0WXX.java-308-            C0dM9 c0dM9 = this.A04;
+classes22/sources/X/C0WXX.java-309-            if (01KH.areEqual(c0dM9.A07.getValue(), "❤️")) {
+classes22/sources/X/C0WXX.java-310-                return;
+--
+classes2/sources/X/C06zK.java-234-            str4 = "button";
+classes2/sources/X/C06zK.java-235-        } else {
+classes2/sources/X/C06zK.java-236-            Boolean bool3 = false;
+classes2/sources/X/C06zK.java:237:            str4 = bool3.equals(bool) ? "double_tap_comment" : null;
+classes2/sources/X/C06zK.java-238-        }
+classes2/sources/X/C06zK.java-239-        A01.A0H("source_of_like", str4);
+classes2/sources/X/C06zK.java-240-        this.A06.H2y(A01);
+--
+classes2/sources/X/C06zK.java-267-            str6 = "button";
+classes2/sources/X/C06zK.java-268-        } else {
+classes2/sources/X/C06zK.java-269-            Boolean bool3 = false;
+classes2/sources/X/C06zK.java:270:            str6 = bool3.equals(bool) ? "double_tap_comment" : null;
+classes2/sources/X/C06zK.java-271-        }
+classes2/sources/X/C06zK.java-272-        A01.A0H("source_of_like", str6);
+classes2/sources/X/C06zK.java-273-        A01.A0H(0123.A00(305), str5);
+--
+classes2/sources/X/C02tM.java-53-                    06d8 r72 = (06d8) 02je.A02(userSession3, 037u.A00);
+classes2/sources/X/C02tM.java-54-                    02cy r11 = A01;
+classes2/sources/X/C02tM.java-55-                    01KH.A0c(r72, 0);
+classes2/sources/X/C02tM.java:56:                    boolean z4 = 02ck.A00().A01.getInt("preference_double_tap_profile_tab_education_dialog_impression_count", -1) > 0;
+classes2/sources/X/C02tM.java-57-                    02cl r6 = r11.A00;
+classes2/sources/X/C02tM.java-58-                    InterfaceC096708bZ GxM = r72.A01.GxM(-1035465303);
+classes2/sources/X/C02tM.java-59-                    01KH.A0a(GxM);
+--
+classes2/sources/X/C02tM.java-68-                        if (C01tO.A00.A03()) {
+classes2/sources/X/C02tM.java-69-                            C01tN.A06(userSession3);
+classes2/sources/X/C02tM.java-70-                        }
+classes2/sources/X/C02tM.java:71:                        A01.E64(c02qN.A01, userSession3, "double_tap_tab_bar", obj);
+classes2/sources/X/C02tM.java-72-                    } else {
+classes2/sources/X/C02tM.java-73-                        0C1E r62 = new 0C1E(c02qN.A01);
+classes2/sources/X/C02tM.java-74-                        r62.A09(2131966365);
+--
+classes2/sources/X/C02tM.java-83-                    02kq A02 = 02kq.A02(userSession4);
+classes2/sources/X/C02tM.java-84-                    06ui r5 = new 06ui(A02.A03(A02.A01, "account_switch_button_tapped"), 0);
+classes2/sources/X/C02tM.java-85-                    if (((01aK) r5).A00.isSampled()) {
+classes2/sources/X/C02tM.java:86:                        r5.A24("double_tap_tab_bar");
+classes2/sources/X/C02tM.java-87-                        r5.A10("number_of_accounts", Long.valueOf(((Number) A00.get(1)).intValue()));
+classes2/sources/X/C02tM.java-88-                        r5.A10("number_of_logged_in_accounts", Long.valueOf(((Number) A00.get(0)).intValue()));
+classes2/sources/X/C02tM.java-89-                        r5.A2A(c02qN.A02.getModuleName());
+--
+classes2/sources/X/C02qP.java-5-import java.util.Set;
+classes2/sources/X/C02qP.java-6-
+classes2/sources/X/C02qP.java-7-public abstract class C02qP {
+classes2/sources/X/C02qP.java:8:    public static final Set A00 = new HashSet(Arrays.asList("long_press_tab_bar", "profile", "direct_inbox", "end_of_activity_feed", "double_tap_tab_bar", "double_tap_tab_bar_direct_action_bar", "double_tap_tab_bar_profile_action_bar", "login_snack_bar", "double_tap_tab_bar_snack_bar_back"));
+classes2/sources/X/C02qP.java-9-}
+--
+classes2/sources/com/instagram/quickpromotion/intf/Trigger.java-443-        A0g = trigger80;
+classes2/sources/com/instagram/quickpromotion/intf/Trigger.java-444-        Trigger trigger81 = new Trigger("IN_THREAD_MESSAGE_FOOTER", "instagram_message_footer", 0 == true ? 1 : 0, 80, i, defaultConstructorMarker);
+classes2/sources/com/instagram/quickpromotion/intf/Trigger.java-445-        A33 = trigger81;
+classes2/sources/com/instagram/quickpromotion/intf/Trigger.java:446:        Trigger trigger82 = new Trigger("IN_THREAD_MESSAGE_FOOTER_DOUBLE_TAP_TO_HEART", "instagram_message_footer_double_tap_to_heart", 0 == true ? 1 : 0, 81, i, defaultConstructorMarker);
+classes2/sources/com/instagram/quickpromotion/intf/Trigger.java-447-        A34 = trigger82;
+classes2/sources/com/instagram/quickpromotion/intf/Trigger.java-448-        Trigger trigger83 = new Trigger("IN_THREAD_MESSAGE_SENT", "instagram_direct_message_sent", 0 == true ? 1 : 0, 82, i, defaultConstructorMarker);
+classes2/sources/com/instagram/quickpromotion/intf/Trigger.java-449-        A35 = trigger83;
+--
+classes/sources/X/C02cy.java-327-        C087802ha A03 = C02jm.A00(userSession).A03(C02je.A01(userSession));
+classes/sources/X/C02cy.java-328-        if (A03 != null) {
+classes/sources/X/C02cy.java-329-            if (AQs(context, userSession, 0D2F.A00(A03))) {
+classes/sources/X/C02cy.java:330:                if ("double_tap_tab_bar_direct_action_bar".equals(str)) {
+classes/sources/X/C02cy.java-331-                    intent = 00GJ.A03.A00().A01(context, 0);
+
+===== PATTERN: DoubleTap
+--- files with matches (count per file, top 40)
+classes2/sources/X/GestureDetectorOnGestureListenerC067302qo.java:15
+classes10/sources/com/instagram/barcelona/bds/components/navigation/tabbar/BdsTabBarButtonGesturesKt$detectBothTapAndDoubleTapGestures$2$1.java:7
+classes7/sources/X/C01010Asy.java:5
+classes5/sources/X/C0DDo.java:5
+classes5/sources/X/C020206Jp.java:5
+classes8/sources/com/facebook/onecamera/outputcontrollers/touchgesture/basic/BasicTouchGestureOutputController.java:4
+classes7/sources/com/instagram/ui/widget/interactive/InteractiveDrawableContainer.java:4
+classes20/sources/X/C0VWr.java:4
+classes7/sources/X/C0Asw.java:3
+classes5/sources/X/C0AF2.java:3
+classes25/sources/X/C0lXp.java:3
+classes21/sources/X/C0gJd.java:3
+classes20/sources/X/C11220kbh.java:3
+classes20/sources/X/C0VVs.java:3
+classes19/sources/X/C0fhp.java:3
+classes17/sources/X/C0S6s.java:3
+classes14/sources/X/GestureDetectorOnGestureListenerC00240DTe.java:3
+classes8/sources/X/C0OWo.java:2
+classes7/sources/X/C0BcI.java:2
+classes5/sources/X/ScaleGestureDetectorOnScaleGestureListenerC05010DDn.java:2
+classes24/sources/X/C0c82.java:2
+classes23/sources/X/C0sbe.java:2
+classes19/sources/X/C0Uy7.java:2
+classes16/sources/X/C0Q33.java:2
+classes14/sources/X/C0G7w.java:2
+classes14/sources/X/C0D25.java:2
+classes7/sources/X/C0LLX.java:1
+classes7/sources/X/C0Cwy.java:1
+classes7/sources/X/C071v.java:1
+classes7/sources/X/C04610KCu.java:1
+classes7/sources/X/C0040070u.java:1
+classes6/sources/X/C033J.java:1
+classes5/sources/X/C0DEM.java:1
+classes4/sources/X/C0KAl.java:1
+classes4/sources/X/C09v6.java:1
+classes4/sources/X/C07SY.java:1
+classes4/sources/X/C06OE.java:1
+classes30/sources/X/C0dVC.java:1
+classes3/sources/X/C0Lgu.java:1
+classes3/sources/X/C02y0.java:1
+--- matching lines (max 12)
+classes29/sources/X/C103l.java-53-        A0l.append(map);
+classes29/sources/X/C103l.java-54-        A0l.append(", accessibilityDescription=");
+classes29/sources/X/C103l.java-55-        A0l.append(str);
+classes29/sources/X/C103l.java:56:        A0l.append(", shouldRespectDoubleTap=");
+classes29/sources/X/C103l.java-57-        A0l.append(false);
+classes29/sources/X/C103l.java-58-        A0l.append(", showLoadingAndFailedState=");
+classes29/sources/X/C103l.java-59-        A0l.append(false);
+--
+classes29/sources/X/C14970zba.java-48-        A0l.append(j);
+classes29/sources/X/C14970zba.java-49-        A0l.append(", showLoadingAndFailedState=");
+classes29/sources/X/C14970zba.java-50-        A0l.append(false);
+classes29/sources/X/C14970zba.java:51:        A0l.append(", respectDoubleTap=");
+classes29/sources/X/C14970zba.java-52-        A0l.append(z);
+classes29/sources/X/C14970zba.java-53-        A0l.append(0000.A00(3605));
+classes29/sources/X/C14970zba.java-54-        A0l.append(z2);
+--
+classes26/sources/X/C0T3R.java-85-                return "ASYNC_END";
+classes26/sources/X/C0T3R.java-86-            case R$styleable.maplibre_MapView_maplibre_uiCompassMarginTop:
+classes26/sources/X/C0T3R.java-87-                return "REMOVE_BEGIN";
+classes26/sources/X/C0T3R.java:88:            case R$styleable.maplibre_MapView_maplibre_uiDoubleTapGestures:
+classes26/sources/X/C0T3R.java-89-                return "REMOVE_END";
+classes26/sources/X/C0T3R.java-90-            case R$styleable.maplibre_MapView_maplibre_uiHorizontalScrollGestures:
+classes26/sources/X/C0T3R.java-91-                return "BROADCAST_DONE";
+--
+classes26/sources/X/C0l3I.java-123-                case R$styleable.maplibre_MapView_maplibre_uiCompassMarginTop:
+classes26/sources/X/C0l3I.java-124-                    str = "VIDEO_SEARCH_POST";
+classes26/sources/X/C0l3I.java-125-                    break;
+classes26/sources/X/C0l3I.java:126:                case R$styleable.maplibre_MapView_maplibre_uiDoubleTapGestures:
+classes26/sources/X/C0l3I.java-127-                    str = "VIDEO_SINGLE_POST";
+classes26/sources/X/C0l3I.java-128-                    break;
+classes26/sources/X/C0l3I.java-129-                case R$styleable.maplibre_MapView_maplibre_uiHorizontalScrollGestures:
+--
+classes26/sources/X/C0hTJ.java-168-                return A0F;
+classes26/sources/X/C0hTJ.java-169-            case R$styleable.maplibre_MapView_maplibre_uiCompassMarginTop:
+classes26/sources/X/C0hTJ.java-170-                return A0G;
+classes26/sources/X/C0hTJ.java:171:            case R$styleable.maplibre_MapView_maplibre_uiDoubleTapGestures:
+classes26/sources/X/C0hTJ.java-172-                return A0H;
+classes26/sources/X/C0hTJ.java-173-            case R$styleable.maplibre_MapView_maplibre_uiHorizontalScrollGestures:
+classes26/sources/X/C0hTJ.java-174-                return A0I;
+--
+classes26/sources/org/maplibre/android/R$styleable.java-86-    public static final int maplibre_MapView_maplibre_uiCompassMarginLeft = 37;
+classes26/sources/org/maplibre/android/R$styleable.java-87-    public static final int maplibre_MapView_maplibre_uiCompassMarginRight = 38;
+classes26/sources/org/maplibre/android/R$styleable.java-88-    public static final int maplibre_MapView_maplibre_uiCompassMarginTop = 39;
+classes26/sources/org/maplibre/android/R$styleable.java:89:    public static final int maplibre_MapView_maplibre_uiDoubleTapGestures = 40;
+classes26/sources/org/maplibre/android/R$styleable.java-90-    public static final int maplibre_MapView_maplibre_uiHorizontalScrollGestures = 41;
+classes26/sources/org/maplibre/android/R$styleable.java-91-    public static final int maplibre_MapView_maplibre_uiLogo = 42;
+classes26/sources/org/maplibre/android/R$styleable.java-92-    public static final int maplibre_MapView_maplibre_uiLogoGravity = 43;
+--
+classes23/sources/X/C0sbe.java-75-        editText.setOnFocusChangeListener(c0sbe.A06);
+classes23/sources/X/C0sbe.java-76-        editText.setOnEditorActionListener(c0sbe.A0D);
+classes23/sources/X/C0sbe.java-77-        GestureDetector gestureDetector = new GestureDetector(editText.getContext(), (GestureDetector.OnGestureListener) new 0VWU(editText, c0sbe, 6));
+classes23/sources/X/C0sbe.java:78:        gestureDetector.setOnDoubleTapListener(null);
+classes23/sources/X/C0sbe.java-79-        editText.setOnTouchListener(new C0pNr(gestureDetector, 4));
+classes23/sources/X/C0sbe.java-80-        if (z) {
+classes23/sources/X/C0sbe.java-81-            r3 = new 0mf4(editText, 2);
+--
+classes23/sources/X/C0sbe.java-511-                        editText.addTextChangedListener(new 0mf4(editText, 2));
+classes23/sources/X/C0sbe.java-512-                        ((08Jp) 01qz.A01(1208)).A00(editText);
+classes23/sources/X/C0sbe.java-513-                        GestureDetector gestureDetector = new GestureDetector(editText.getContext(), (GestureDetector.OnGestureListener) new 0VWU(editText, this, 6));
+classes23/sources/X/C0sbe.java:514:                        gestureDetector.setOnDoubleTapListener(null);
+classes23/sources/X/C0sbe.java-515-                        editText.setOnTouchListener(new C0pNr(gestureDetector, 4));
+classes23/sources/X/C0sbe.java-516-                        this.A0B = editText;
+classes23/sources/X/C0sbe.java-517-                        ViewGroup viewGroup3 = this.A0A;
+--
+classes23/sources/X/C0Z5T.java-59-        return c0xnA != null && c0xnA.GUN();
+classes23/sources/X/C0Z5T.java-60-    }
+classes23/sources/X/C0Z5T.java-61-
+classes23/sources/X/C0Z5T.java:62:    public final boolean onDoubleTap(MotionEvent motionEvent) {
+classes23/sources/X/C0Z5T.java-63-        C0mu7 c0mu7 = this.A02;
+classes23/sources/X/C0Z5T.java-64-        if (c0mu7 == null) {
+classes23/sources/X/C0Z5T.java-65-            return false;
+--
+classes23/sources/com/facebook/rtc/views/omnigridview/OmniGridView.java-142-        omniGridRecyclerView.A1O(new 0RqH(this, 0));
+classes23/sources/com/facebook/rtc/views/omnigridview/OmniGridView.java-143-        omniGridRecyclerView.A00 = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
+classes23/sources/com/facebook/rtc/views/omnigridview/OmniGridView.java-144-            @Override
+classes23/sources/com/facebook/rtc/views/omnigridview/OmniGridView.java:145:            public final boolean onDoubleTap(MotionEvent motionEvent) {
+classes23/sources/com/facebook/rtc/views/omnigridview/OmniGridView.java-146-                OmniGridView omniGridView = OmniGridView.this;
+classes23/sources/com/facebook/rtc/views/omnigridview/OmniGridView.java-147-                C0wlo c0wlo = omniGridView.A06;
+classes23/sources/com/facebook/rtc/views/omnigridview/OmniGridView.java-148-                if (c0wlo != null) {
+--
+classes16/sources/X/C0Q33.java-33-            }
+classes16/sources/X/C0Q33.java-34-
+classes16/sources/X/C0Q33.java-35-            @Override
+classes16/sources/X/C0Q33.java:36:            public final boolean onDoubleTap(MotionEvent motionEvent) {
+
+===== PATTERN: onDoubleTap
+--- files with matches (count per file, top 40)
+classes2/sources/X/GestureDetectorOnGestureListenerC067302qo.java:11
+classes7/sources/X/C01010Asy.java:5
+classes5/sources/X/C020206Jp.java:5
+classes5/sources/X/C0DDo.java:4
+classes20/sources/X/C0VWr.java:4
+classes7/sources/com/instagram/ui/widget/interactive/InteractiveDrawableContainer.java:3
+classes17/sources/X/C0S6s.java:3
+classes8/sources/com/facebook/onecamera/outputcontrollers/touchgesture/basic/BasicTouchGestureOutputController.java:2
+classes8/sources/X/C0OWo.java:2
+classes7/sources/X/C0BcI.java:2
+classes7/sources/X/C0Asw.java:2
+classes5/sources/X/ScaleGestureDetectorOnScaleGestureListenerC05010DDn.java:2
+classes5/sources/X/C0AF2.java:2
+classes25/sources/X/C0lXp.java:2
+classes24/sources/X/C0c82.java:2
+classes21/sources/X/C0gJd.java:2
+classes20/sources/X/C0VVs.java:2
+classes19/sources/X/C0Uy7.java:2
+classes16/sources/X/C0Q33.java:2
+classes14/sources/X/GestureDetectorOnGestureListenerC00240DTe.java:2
+classes14/sources/X/C0G7w.java:2
+classes14/sources/X/C0D25.java:2
+classes7/sources/X/C0LLX.java:1
+classes7/sources/X/C071v.java:1
+classes7/sources/X/C04610KCu.java:1
+classes7/sources/X/C0040070u.java:1
+classes5/sources/X/C0DEM.java:1
+classes4/sources/X/C0KAl.java:1
+classes4/sources/X/C06OE.java:1
+classes3/sources/X/C0Lgu.java:1
+classes3/sources/X/C02y0.java:1
+classes23/sources/com/facebook/rtc/views/omnigridview/OmniGridView.java:1
+classes23/sources/X/C0Z5T.java:1
+classes21/sources/com/facebook/common/draggableview/DraggableViewContainer.java:1
+classes21/sources/X/C0WXD.java:1
+classes20/sources/X/C0VWq.java:1
+classes2/sources/X/C02tM.java:1
+classes19/sources/X/C0Uy9.java:1
+--- matching lines (max 12)
+classes23/sources/X/C0Z5T.java-59-        return c0xnA != null && c0xnA.GUN();
+classes23/sources/X/C0Z5T.java-60-    }
+classes23/sources/X/C0Z5T.java-61-
+classes23/sources/X/C0Z5T.java:62:    public final boolean onDoubleTap(MotionEvent motionEvent) {
+classes23/sources/X/C0Z5T.java-63-        C0mu7 c0mu7 = this.A02;
+classes23/sources/X/C0Z5T.java-64-        if (c0mu7 == null) {
+classes23/sources/X/C0Z5T.java-65-            return false;
+--
+classes23/sources/com/facebook/rtc/views/omnigridview/OmniGridView.java-142-        omniGridRecyclerView.A1O(new 0RqH(this, 0));
+classes23/sources/com/facebook/rtc/views/omnigridview/OmniGridView.java-143-        omniGridRecyclerView.A00 = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
+classes23/sources/com/facebook/rtc/views/omnigridview/OmniGridView.java-144-            @Override
+classes23/sources/com/facebook/rtc/views/omnigridview/OmniGridView.java:145:            public final boolean onDoubleTap(MotionEvent motionEvent) {
+classes23/sources/com/facebook/rtc/views/omnigridview/OmniGridView.java-146-                OmniGridView omniGridView = OmniGridView.this;
+classes23/sources/com/facebook/rtc/views/omnigridview/OmniGridView.java-147-                C0wlo c0wlo = omniGridView.A06;
+classes23/sources/com/facebook/rtc/views/omnigridview/OmniGridView.java-148-                if (c0wlo != null) {
+--
+classes16/sources/X/C0Q33.java-33-            }
+classes16/sources/X/C0Q33.java-34-
+classes16/sources/X/C0Q33.java-35-            @Override
+classes16/sources/X/C0Q33.java:36:            public final boolean onDoubleTap(MotionEvent motionEvent) {
+classes16/sources/X/C0Q33.java-37-                if (this.$t != 0) {
+classes16/sources/X/C0Q33.java-38-                    C12970b0y c12970b0y = (C12970b0y) this.A01;
+classes16/sources/X/C0Q33.java-39-                    0FB0 r1 = c12970b0y.A02;
+--
+classes16/sources/X/C0Q33.java-178-            }
+classes16/sources/X/C0Q33.java-179-
+classes16/sources/X/C0Q33.java-180-            @Override
+classes16/sources/X/C0Q33.java:181:            public final boolean onDoubleTap(MotionEvent motionEvent) {
+classes16/sources/X/C0Q33.java-182-                if (this.$t != 0) {
+classes16/sources/X/C0Q33.java-183-                    C12970b0y c12970b0y2 = (C12970b0y) this.A01;
+classes16/sources/X/C0Q33.java-184-                    0FB0 r1 = c12970b0y2.A02;
+--
+classes2/sources/X/C02tM.java-28-        this.A03 = A0J instanceof 07dO ? A0J : null;
+classes2/sources/X/C02tM.java-29-        this.A05 = new GestureDetector((Context) instagramMainActivity, (GestureDetector.OnGestureListener) new GestureDetector.SimpleOnGestureListener() {
+classes2/sources/X/C02tM.java-30-            @Override
+classes2/sources/X/C02tM.java:31:            public final boolean onDoubleTap(MotionEvent motionEvent) {
+classes2/sources/X/C02tM.java-32-                boolean z;
+classes2/sources/X/C02tM.java-33-                01KH.A0c(motionEvent, 0);
+classes2/sources/X/C02tM.java-34-                C08fR c08fR = C08fR.A00;
+--
+classes2/sources/X/GestureDetectorOnGestureListenerC067302qo.java-15-    }
+classes2/sources/X/GestureDetectorOnGestureListenerC067302qo.java-16-
+classes2/sources/X/GestureDetectorOnGestureListenerC067302qo.java-17-    @Override
+classes2/sources/X/GestureDetectorOnGestureListenerC067302qo.java:18:    public final boolean onDoubleTap(MotionEvent motionEvent) {
+classes2/sources/X/GestureDetectorOnGestureListenerC067302qo.java:19:        GestureDetector.OnDoubleTapListener onDoubleTapListener;
+classes2/sources/X/GestureDetectorOnGestureListenerC067302qo.java:20:        if (motionEvent == null || (onDoubleTapListener = this.A00) == null) {
+classes2/sources/X/GestureDetectorOnGestureListenerC067302qo.java-21-            return true;
+classes2/sources/X/GestureDetectorOnGestureListenerC067302qo.java-22-        }
+classes2/sources/X/GestureDetectorOnGestureListenerC067302qo.java-23-        return onDoubleTapListener.onDoubleTap(motionEvent);
+--
+classes17/sources/X/C0S6s.java-21-        this.A00 = true;
+classes17/sources/X/C0S6s.java-22-    }
+classes17/sources/X/C0S6s.java-23-
+classes17/sources/X/C0S6s.java:24:    public final boolean onDoubleTap(MotionEvent motionEvent) {
+classes17/sources/X/C0S6s.java-25-        if (this.$t != 0) {
+classes17/sources/X/C0S6s.java:26:            return super/*android.view.GestureDetector.SimpleOnGestureListener*/.onDoubleTap(motionEvent);
+classes17/sources/X/C0S6s.java-27-        }
+classes17/sources/X/C0S6s.java-28-        01KH.A0c(motionEvent, 0);
+classes17/sources/X/C0S6s.java-29-        C09000awJ c09000awJ = (C09000awJ) this.A01;
+--
+classes17/sources/X/C0S6s.java-34-        if (A06 != -1) {
+classes17/sources/X/C0S6s.java-35-            c09000awJ.A04.FSX(A06);
+classes17/sources/X/C0S6s.java-36-        }
+classes17/sources/X/C0S6s.java:37:        return super/*android.view.GestureDetector.SimpleOnGestureListener*/.onDoubleTap(motionEvent);
+classes17/sources/X/C0S6s.java-38-    }
+classes17/sources/X/C0S6s.java-39-
+classes17/sources/X/C0S6s.java-40-    public final boolean onDown(MotionEvent motionEvent) {
+--
+classes14/sources/X/GestureDetectorOnGestureListenerC00240DTe.java-2644-    }
+classes14/sources/X/GestureDetectorOnGestureListenerC00240DTe.java-2645-
+classes14/sources/X/GestureDetectorOnGestureListenerC00240DTe.java-2646-    @Override
+classes14/sources/X/GestureDetectorOnGestureListenerC00240DTe.java:2647:    public final boolean onDoubleTap(MotionEvent motionEvent) {
+classes14/sources/X/GestureDetectorOnGestureListenerC00240DTe.java-2648-        return false;
+classes14/sources/X/GestureDetectorOnGestureListenerC00240DTe.java-2649-    }
+classes14/sources/X/GestureDetectorOnGestureListenerC00240DTe.java-2650-
+classes14/sources/X/GestureDetectorOnGestureListenerC00240DTe.java-2651-    @Override
+classes14/sources/X/GestureDetectorOnGestureListenerC00240DTe.java:2652:    public final boolean onDoubleTapEvent(MotionEvent motionEvent) {
+classes14/sources/X/GestureDetectorOnGestureListenerC00240DTe.java-2653-        return false;
+classes14/sources/X/GestureDetectorOnGestureListenerC00240DTe.java-2654-    }
+classes14/sources/X/GestureDetectorOnGestureListenerC00240DTe.java-2655-
+--
+classes14/sources/X/C0D25.java-27-    }
+classes14/sources/X/C0D25.java-28-
+classes14/sources/X/C0D25.java-29-    @Override
+
+===== PATTERN: auto_advance_left
+--- files with matches (count per file, top 40)
+classes5/sources/X/C0Nmn.java:1
+classes5/sources/X/AnonymousClass0030.java:1
+--- matching lines (max 12)
+classes5/sources/X/AnonymousClass0030.java-2221-            case 1106:
+classes5/sources/X/AnonymousClass0030.java-2222-                return "audio_toggle_enabled";
+classes5/sources/X/AnonymousClass0030.java-2223-            case 1107:
+classes5/sources/X/AnonymousClass0030.java:2224:                return "auto_advance_left";
+classes5/sources/X/AnonymousClass0030.java-2225-            case 1108:
+classes5/sources/X/AnonymousClass0030.java-2226-                return "auto_advance_right";
+classes5/sources/X/AnonymousClass0030.java-2227-            case 1109:
+--
+classes5/sources/X/C0Nmn.java-8-                return z ? "swipe_left_on_last_card" : i < i2 ? "swipe_left" : "swipe_right";
+classes5/sources/X/C0Nmn.java-9-            }
+classes5/sources/X/C0Nmn.java-10-            if (ordinal == 0 || ordinal == 1) {
+classes5/sources/X/C0Nmn.java:11:                return i >= i2 ? (i3 > 1 && i2 == 0 && i == i3 - 1) ? "auto_advance_left" : "auto_advance_right" : "auto_advance_left";
+classes5/sources/X/C0Nmn.java-12-            }
+classes5/sources/X/C0Nmn.java-13-        }
+classes5/sources/X/C0Nmn.java-14-        return null;
+
+===== PATTERN: story_auto_advance
+--- files with matches (count per file, top 40)
+--- matching lines (max 12)
+
+===== PATTERN: ig_stories_auto
+--- files with matches (count per file, top 40)
+--- matching lines (max 12)
