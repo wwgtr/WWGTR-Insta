@@ -299,6 +299,10 @@
     <string name="ifl_shield_off">درع لقطة الشاشة: متوقف (اضغط لإخفاء تنبيهات اللقطة)</string>
     <string name="ifl_employee_on">وضع الموظف: مفعّل (أعد تشغيل إنستغرام للتطبيق)</string>
     <string name="ifl_employee_off">وضع الموظف: متوقف (أعد تشغيل إنستغرام للتطبيق)</string>
+    <string name="ifl_autoplay_on">التشغيل التلقائي للفيديو: متوقف (اضغط على الفيديو لتشغيله، وأعد تشغيل إنستغرام)</string>
+    <string name="ifl_autoplay_off">التشغيل التلقائي للفيديو: عادي (اضغط لمنع بدء الفيديو تلقائياً)</string>
+    <string name="ifl_notes_on">شريط الملاحظات: مخفي (أعد تشغيل إنستغرام للتطبيق)</string>
+    <string name="ifl_notes_off">شريط الملاحظات: ظاهر (اضغط لإيقاف تحميل الملاحظات)</string>
     <string name="ifl_section_privacy">الخصوصية</string>
     <string name="ifl_section_media">الوسائط والمكالمات</string>
     <string name="ifl_section_look">المظهر</string>

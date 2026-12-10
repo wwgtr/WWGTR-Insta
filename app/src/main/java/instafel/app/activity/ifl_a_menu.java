@@ -207,6 +207,8 @@ public class ifl_a_menu extends AppCompatActivity {
 
     private void addEmployeeTile() {
         addFeatureTile(Features.EMPLOYEE, "tools", R.string.ifl_employee_on, R.string.ifl_employee_off);
+        addFeatureTile(Features.NO_AUTOPLAY, "look", R.string.ifl_autoplay_on, R.string.ifl_autoplay_off);
+        addFeatureTile(Features.HIDE_NOTES, "look", R.string.ifl_notes_on, R.string.ifl_notes_off);
     }
 
     private void addDiagTile() {

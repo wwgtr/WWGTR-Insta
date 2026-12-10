@@ -30,6 +30,9 @@ class CustomFontsHook : InstafelPatch() {
     private val createCall = Regex(
         """^\s*invoke-static(?:/range)?\s+\{[^}]*\},\s*Landroid/graphics/Typeface;->(?:create|defaultFromStyle)\([^)]*\)Landroid/graphics/Typeface;\s*$"""
     )
+    private val setCall = Regex(
+        """^\s*invoke-(?:virtual|direct|interface)\s+\{([^}]*)\},\s*L[^;]+;->setTypeface\(Landroid/graphics/Typeface;(?:I)?\)\S+\s*$"""
+    )
     private val moveResult = Regex("""^\s*move-result-object\s+([vp]\d+)\s*$""")
 
     override fun initializeTasks() = mutableListOf(
@@ -115,6 +118,44 @@ class CustomFontsHook : InstafelPatch() {
                 }
                 if (sites == 0) { failure("No Typeface.create call sites were found."); return }
                 success("Routed $sites typeface site(s) in $files file(s).")
+            }
+        },
+
+        @PInfos.TaskInfo("Route every Paint/TextView setTypeface through FontManager")
+        object : InstafelTask() {
+            override fun execute() {
+                var sites = 0
+                var files = 0
+                for (file in smaliUtils.getSmaliFilesByName("/")) {
+                    val path = file.absolutePath
+                    if (!path.endsWith(".smali") || path.contains("/instafel/")) continue
+                    val raw = file.readText()
+                    if (!raw.contains("->setTypeface(Landroid/graphics/Typeface;")) continue
+                    val content = raw.lines().toMutableList()
+                    var changed = false
+                    var i = 0
+                    while (i < content.size) {
+                        val m = setCall.matchEntire(content[i])
+                        if (m != null) {
+                            val regs = m.groupValues[1].split(",").map { it.trim() }
+                            // {receiver, typeface[, style]}: the typeface is the second register.
+                            if (regs.size >= 2 && !regs[1].contains("..") && regs[1].isNotEmpty()) {
+                                val reg = regs[1]
+                                content.add(i, "    " + mapCall.format(reg, reg) + "\n\n    move-result-object $reg\n")
+                                changed = true
+                                sites++
+                                i++
+                            }
+                        }
+                        i++
+                    }
+                    if (changed) {
+                        smaliUtils.writeContentIntoFile(path, content)
+                        files++
+                    }
+                }
+                Log.info("setTypeface: routed $sites site(s) in $files file(s)")
+                success("Routed $sites setTypeface site(s).")
             }
         }
     )

@@ -260,18 +260,41 @@ public final class FontManager {
         }
     }
 
+    /**
+     * A plain system text font to sit in front of an emoji font that also draws letters. Roboto is
+     * preferred, but many phones ship another default (Samsung One, Google Sans, MIUI...), so any
+     * regular upright font that draws Latin letters and digits is accepted.
+     */
     @RequiresApi(29)
     private static Font systemBaseFont() {
         try {
             Font best = null;
+            int bestScore = -1;
+            String[] bad = {"Emoji", "Symbol", "Color", "Mono", "Serif", "Italic", "Cjk", "CJK", "Arabic",
+                    "Hebrew", "Thai", "Devanagari", "Condensed", "Light", "Thin", "Black", "Bold", "Medium",
+                    "Cursive", "Casual", "Comic", "Fallback", "Math", "Music", "Flex"};
             for (Font f : SystemFonts.getAvailableFonts()) {
                 File file = f.getFile();
                 if (file == null) continue;
                 String name = file.getName();
-                if (name.startsWith("Roboto") && !name.contains("Italic") && !name.contains("Mono")
-                        && !name.contains("Flex") && !name.contains("Serif")) {
-                    if (best == null || name.contains("Regular")) best = f;
+                boolean skip = false;
+                for (String b : bad) if (name.contains(b)) { skip = true; break; }
+                if (skip) continue;
+                int score = 1;
+                if (name.startsWith("Roboto")) score = 5;
+                else if (name.startsWith("GoogleSans") || name.startsWith("SamsungOne") || name.startsWith("OneUI")) score = 4;
+                else if (name.contains("Regular")) score = 3;
+                if (score <= bestScore) continue;
+                try {
+                    Typeface t = new Typeface.CustomFallbackBuilder(new FontFamily.Builder(f).build()).build();
+                    Paint p = new Paint();
+                    p.setTypeface(t);
+                    if (!(p.hasGlyph("A") && p.hasGlyph("a") && p.hasGlyph("1"))) continue;
+                } catch (Throwable ignore) {
+                    continue;
                 }
+                best = f;
+                bestScore = score;
             }
             return best;
         } catch (Throwable t) {

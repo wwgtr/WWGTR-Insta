@@ -324,6 +324,10 @@
     <string name="ifl_shield_off">Screenshot shield: OFF (tap to hide screenshot alerts)</string>
     <string name="ifl_employee_on">Employee mode: ON (restart Instagram to apply)</string>
     <string name="ifl_employee_off">Employee mode: OFF (restart Instagram to apply)</string>
+    <string name="ifl_autoplay_on">Video autoplay: OFF (tap a video to play it; restart Instagram)</string>
+    <string name="ifl_autoplay_off">Video autoplay: normal (tap to stop videos starting by themselves)</string>
+    <string name="ifl_notes_on">Notes tray: HIDDEN (restart Instagram to apply)</string>
+    <string name="ifl_notes_off">Notes tray: shown (tap to stop loading notes)</string>
     <string name="ifl_section_privacy">PRIVACY</string>
     <string name="ifl_section_media">MEDIA AND CALLS</string>
     <string name="ifl_section_look">APPEARANCE</string>

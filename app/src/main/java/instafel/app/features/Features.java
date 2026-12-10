@@ -11,9 +11,13 @@ public final class Features {
     private static final String PREFS = "ifl_features";
     public static final String SCREENSHOT_SHIELD = "screenshot_shield";
     public static final String EMPLOYEE = "employee";
+    public static final String NO_AUTOPLAY = "no_autoplay";
+    public static final String HIDE_NOTES = "hide_notes";
 
     private static volatile Boolean shield;
     private static volatile Boolean employee;
+    private static volatile Boolean noAutoplay;
+    private static volatile Boolean hideNotes;
 
     private Features() {}
 
@@ -31,11 +35,27 @@ public final class Features {
         return v;
     }
 
+    /** True while Instagram must not start videos by itself. */
+    public static boolean noAutoplay() {
+        Boolean v = noAutoplay;
+        if (v == null) { v = read(NO_AUTOPLAY, false); noAutoplay = v; }
+        return v;
+    }
+
+    /** True while the notes tray in the inbox must not load. */
+    public static boolean hideNotes() {
+        Boolean v = hideNotes;
+        if (v == null) { v = read(HIDE_NOTES, false); hideNotes = v; }
+        return v;
+    }
+
     public static void set(Context context, String key, boolean on) {
         context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().putBoolean(key, on).apply();
         if (SCREENSHOT_SHIELD.equals(key)) shield = on;
         if (EMPLOYEE.equals(key)) employee = on;
+        if (NO_AUTOPLAY.equals(key)) noAutoplay = on;
+        if (HIDE_NOTES.equals(key)) hideNotes = on;
     }
 
     public static boolean get(Context context, String key) {
