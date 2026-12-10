@@ -253,10 +253,40 @@ public final class FontManager {
                 }
             }
             builder.setSystemFallback("sans-serif");
-            return base = builder.build();
+            base = builder.build();
+            selfTest(base);
+            return base;
         } catch (Throwable t) {
             fail();
             return base = null;
+        }
+    }
+
+    @RequiresApi(29)
+    /** Records in the diagnostics whether the built typeface can really draw emoji. */
+    private static void selfTest(Typeface t) {
+        try {
+            Paint p = new Paint();
+            p.setTypeface(t);
+            StringBuilder sb = new StringBuilder();
+            sb.append("combined has U+1F600: ").append(p.hasGlyph("\uD83D\uDE00"));
+            sb.append(", has A: ").append(p.hasGlyph("A"));
+            if (emojiFile != null) {
+                sb.append(", file ").append(emojiFile.length() / 1024).append(" KB");
+                try (java.io.FileInputStream in = new java.io.FileInputStream(emojiFile)) {
+                    byte[] h = new byte[4];
+                    int n = in.read(h);
+                    sb.append(", magic ");
+                    for (int i = 0; i < n; i++) sb.append(String.format("%02x", h[i]));
+                }
+                Paint own = new Paint();
+                own.setTypeface(new Typeface.CustomFallbackBuilder(family(emojiFile)).build());
+                sb.append(", font alone has U+1F600: ").append(own.hasGlyph("\uD83D\uDE00"));
+                sb.append(", has U+2764: ").append(own.hasGlyph("\u2764"));
+            }
+            Diag.note("font.emoji_test", sb.toString());
+        } catch (Throwable e) {
+            Diag.note("font.emoji_test", "failed: " + e);
         }
     }
 
