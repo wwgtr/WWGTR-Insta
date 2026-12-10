@@ -17,8 +17,6 @@ import android.view.View;
 import android.view.animation.OvershootInterpolator;
 import android.widget.ImageView;
 
-import androidx.core.graphics.PathParser;
-
 import instafel.app.R;
 
 import java.util.HashMap;
@@ -139,7 +137,7 @@ public final class Icons {
 
         Glyph(Spec spec) {
             this.spec = spec;
-            Path p = PathParser.createPathFromPathData(spec.glyph);
+            Path p = SvgPath.parse(spec.glyph);
             path = p == null ? new Path() : p;
             path.setFillType(Path.FillType.EVEN_ODD);
             fg.setColor(Color.WHITE);
