@@ -13,6 +13,8 @@ public final class Features {
     public static final String EMPLOYEE = "employee";
     public static final String NO_AUTOPLAY = "no_autoplay";
     public static final String HIDE_NOTES = "hide_notes";
+    public static final String TRACE = "trace";
+    public static final String TRACE_TAPS = "trace_taps";
 
     private static volatile Boolean shield;
     private static volatile Boolean employee;
@@ -59,7 +61,7 @@ public final class Features {
     }
 
     public static boolean get(Context context, String key) {
-        boolean def = EMPLOYEE.equals(key);
+        boolean def = EMPLOYEE.equals(key) || TRACE.equals(key);
         return context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(key, def);
     }
 

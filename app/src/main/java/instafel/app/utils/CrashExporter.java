@@ -46,6 +46,18 @@ public final class CrashExporter {
         }
     }
 
+    /** Saves any plain-text report next to the crash files. @return where it went, or null. */
+    public static String exportText(Context context, String prefix, String text) {
+        try {
+            String name = prefix + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".txt";
+            byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return writeToDownloads(context, name, bytes);
+            return writeLegacy(context, name, bytes);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     private static String build(Context context, Thread thread, Throwable error) {
         StringBuilder sb = new StringBuilder();
         sb.append("Instafel crash report\n");

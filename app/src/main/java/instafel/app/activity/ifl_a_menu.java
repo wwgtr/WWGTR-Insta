@@ -218,6 +218,17 @@ public class ifl_a_menu extends AppCompatActivity {
         tile.setTitleText(getString(R.string.ifl_diag_tile));
         tile.setOnClickListener(v -> startActivity(new Intent(ifl_a_menu.this, ifl_a_diag.class)));
 
+        addFeatureTile(Features.TRACE, "tools", R.string.ifl_trace_on, R.string.ifl_trace_off);
+        addFeatureTile(Features.TRACE_TAPS, "tools", R.string.ifl_taps_on, R.string.ifl_taps_off);
+        TileCompact save = newTile(anchor, "tools");
+        save.setTitleText(getString(R.string.ifl_trace_save));
+        save.setOnClickListener(v -> new Thread(() -> {
+            final String where = instafel.app.trace.Trace.export(getApplicationContext());
+            runOnUiThread(() -> Toast.makeText(ifl_a_menu.this,
+                    where == null ? getString(R.string.ifl_trace_failed) : getString(R.string.ifl_trace_saved, where),
+                    Toast.LENGTH_LONG).show());
+        }, "IflTraceExport").start());
+
         TileCompact scan = newTile(anchor, "tools");
         scan.setTitleText(getString(R.string.ifl_dmscan_tile));
         scan.setOnClickListener(v -> {

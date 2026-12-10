@@ -47,7 +47,11 @@ class MediaUrlCapture : InstafelPatch() {
                     t.isNotEmpty() && !t.startsWith(".") && !t.startsWith("#") && !t.startsWith(":")
                 } ?: run { failure("Request constructor has no code."); return }
 
-                content.add(first, "    invoke-static {p2}, Linstafel/app/media/UrlCatalog;->record(Ljava/lang/String;)V\n")
+                content.add(
+                    first,
+                    "    invoke-static {p2}, Linstafel/app/media/UrlCatalog;->record(Ljava/lang/String;)V\n\n" +
+                        "    invoke-static {p1, p2}, Linstafel/app/trace/Trace;->http(Ljava/lang/String;Ljava/lang/String;)V\n"
+                )
                 smaliUtils.writeContentIntoFile(file.absolutePath, content)
                 Log.info("URL capture added in ${file.name} before line ${first + 1}")
                 success("Every request address now reaches the media catalog.")

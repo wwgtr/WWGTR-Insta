@@ -31,6 +31,7 @@ public class InitializeInstafel {
         Locale iflLocale = LocalizationUtils.getIflLocale(ctx);
         InstafelEnv.IFL_LANG = iflLocale;
         instafel.app.font.FontManager.install(application);
+        instafel.app.trace.Trace.install(application);
         Log.v("IFL", "InstafelEnv.IFL_LANG is set to " + LocalizationUtils.convertToLangCode(iflLocale));
     }
 
