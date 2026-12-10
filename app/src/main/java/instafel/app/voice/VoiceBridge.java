@@ -10,6 +10,7 @@ import android.view.View;
 import android.widget.Toast;
 
 import instafel.app.R;
+import instafel.app.diag.Diag;
 import instafel.app.activity.ifl_a_voice_picker;
 
 import java.lang.ref.WeakReference;
@@ -106,6 +107,7 @@ public final class VoiceBridge {
         if (requestCode != REQUEST_PICK_AUDIO) return false;
         if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) return true;
 
+        Diag.note("voice.step", "picked file; sender=" + (sender != null) + " controller=" + (controller.get() != null));
         if (!isReady()) {
             toast(activity.getApplicationContext(), R.string.ifl_voice_not_ready);
             return true;
@@ -125,6 +127,8 @@ public final class VoiceBridge {
                 new VoiceMessageConverter.Callback() {
                     @Override
                     public void onSuccess(VoiceMessageConverter.Result result) {
+                        Diag.note("voice.step", "converted: " + result.file.getName() + " " + result.file.length()
+                                + " bytes, " + result.durationMs + " ms, levels=" + (result.levels == null ? -1 : result.levels.length));
                         if (result.durationMs < MIN_DURATION_MS) {
                             toast(app, R.string.ifl_voice_too_short);
                             return;
@@ -134,14 +138,17 @@ public final class VoiceBridge {
                         try {
                             ok = s != null && s.send(result.file.getAbsolutePath(), (int) result.durationMs, result.levels);
                         } catch (Throwable t) {
+                            Diag.note("voice.error", android.util.Log.getStackTraceString(t));
                             toast(app, app.getString(R.string.ifl_voice_send_failed, t.getClass().getSimpleName()));
                             return;
                         }
+                        Diag.note("voice.step", "send() returned " + ok);
                         toast(app, ok ? R.string.ifl_voice_sent : R.string.ifl_voice_not_ready);
                     }
 
                     @Override
                     public void onError(Exception error) {
+                        Diag.note("voice.error", android.util.Log.getStackTraceString(error));
                         toast(app, app.getString(R.string.ifl_voice_convert_error, String.valueOf(error.getMessage())));
                     }
                 });

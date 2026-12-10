@@ -217,6 +217,16 @@ public class ifl_a_menu extends AppCompatActivity {
         TileCompact tile = newTile(anchor, "tools");
         tile.setTitleText(getString(R.string.ifl_diag_tile));
         tile.setOnClickListener(v -> startActivity(new Intent(ifl_a_menu.this, ifl_a_diag.class)));
+
+        TileCompact scan = newTile(anchor, "tools");
+        scan.setTitleText(getString(R.string.ifl_dmscan_tile));
+        scan.setOnClickListener(v -> {
+            Toast.makeText(ifl_a_menu.this, R.string.ifl_dmscan_running, Toast.LENGTH_SHORT).show();
+            new Thread(() -> {
+                instafel.app.dm.DmProbe.run(getApplicationContext());
+                runOnUiThread(() -> Toast.makeText(ifl_a_menu.this, R.string.ifl_dmscan_done, Toast.LENGTH_LONG).show());
+            }, "IflDmProbe").start();
+        });
     }
 
     /** Puts the tiles added by this fork into labelled sections, in a fixed order. */

@@ -324,6 +324,9 @@
     <string name="ifl_shield_off">Screenshot shield: OFF (tap to hide screenshot alerts)</string>
     <string name="ifl_employee_on">Employee mode: ON (restart Instagram to apply)</string>
     <string name="ifl_employee_off">Employee mode: OFF (restart Instagram to apply)</string>
+    <string name="ifl_dmscan_tile">Scan message storage (shape only, for deleted/edited messages)</string>
+    <string name="ifl_dmscan_running">Scanning… no message text is read.</string>
+    <string name="ifl_dmscan_done">Done. Open Diagnostics and copy the report.</string>
     <string name="ifl_autoplay_on">Video autoplay: OFF (tap a video to play it; restart Instagram)</string>
     <string name="ifl_autoplay_off">Video autoplay: normal (tap to stop videos starting by themselves)</string>
     <string name="ifl_notes_on">Notes tray: HIDDEN (restart Instagram to apply)</string>
