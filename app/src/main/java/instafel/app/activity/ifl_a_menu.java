@@ -218,6 +218,10 @@ public class ifl_a_menu extends AppCompatActivity {
         tile.setTitleText(getString(R.string.ifl_diag_tile));
         tile.setOnClickListener(v -> startActivity(new Intent(ifl_a_menu.this, ifl_a_diag.class)));
 
+        addFeatureTile(Features.DM_SAVE, "privacy", R.string.ifl_dmsave_on, R.string.ifl_dmsave_off);
+        TileCompact dmh = newTile(anchor, "privacy");
+        dmh.setTitleText(getString(R.string.ifl_dmh_tile));
+        dmh.setOnClickListener(v -> startActivity(new Intent(ifl_a_menu.this, ifl_a_dm_history.class)));
         addFeatureTile(Features.TRACE, "tools", R.string.ifl_trace_on, R.string.ifl_trace_off);
         addFeatureTile(Features.TRACE_TAPS, "tools", R.string.ifl_taps_on, R.string.ifl_taps_off);
         TileCompact save = newTile(anchor, "tools");

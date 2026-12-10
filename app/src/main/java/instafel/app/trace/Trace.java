@@ -75,9 +75,20 @@ public final class Trace {
 
     // ---- recording --------------------------------------------------------------------------------
 
+    private static String lastKey = "";
+    private static long lastKeyAt;
+
     public static void event(String tag, String message) {
         try {
             if (!enabled()) return;
+            // Instagram builds the same request object several times in a row: log it once.
+            synchronized (BUFFER) {
+                String key = tag + message;
+                long now = System.currentTimeMillis();
+                if (key.equals(lastKey) && now - lastKeyAt < 1500) return;
+                lastKey = key;
+                lastKeyAt = now;
+            }
             String line = TIME.get().format(new Date()) + " " + tag + " " + message;
             synchronized (BUFFER) {
                 if (BUFFER.size() >= MAX) BUFFER.removeFirst();

@@ -177,7 +177,10 @@ public final class FontManager {
         textFile = null;
         emojiFile = null;
         // Views keep our typeface until Instagram sets its own again: hand them a default first.
-        for (Activity a : listeners.keySet().toArray(new Activity[0])) restoreAll(a);
+        final Activity[] open = listeners.keySet().toArray(new Activity[0]);
+        onMain(new Runnable() {
+            @Override public void run() { for (Activity a : open) restoreAll(a); }
+        });
         rebuild();
     }
 
@@ -202,10 +205,25 @@ public final class FontManager {
         baseBuilt = false;
         derived.clear();
         mine.clear();
-        for (Activity a : listeners.keySet().toArray(new Activity[0])) {
-            View root = a.getWindow() == null ? null : a.getWindow().getDecorView();
-            if (root != null) walk(root);
-        }
+        // Views may only be touched on the main thread, and choose() runs on a worker thread.
+        final Activity[] open = listeners.keySet().toArray(new Activity[0]);
+        onMain(new Runnable() {
+            @Override public void run() {
+                try {
+                    for (Activity a : open) {
+                        View root = a.getWindow() == null ? null : a.getWindow().getDecorView();
+                        if (root != null) walk(root);
+                    }
+                } catch (Throwable t) {
+                    Diag.note("font.error", String.valueOf(t));
+                }
+            }
+        });
+    }
+
+    private static void onMain(Runnable r) {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) r.run();
+        else new android.os.Handler(android.os.Looper.getMainLooper()).post(r);
     }
 
     private static Typeface base() {
