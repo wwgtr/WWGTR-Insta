@@ -57,8 +57,7 @@ class PrivacyHooks : InstafelPatch() {
         return true
     }
 
-    private fun hook(marker: String, header: Regex, mustContain: String, call: String, tag: String, label: String): InstafelTask =
-        object : InstafelTask() {
+    open inner class Hook(val marker: String, val header: Regex, val mustContain: String, val call: String, val tag: String, val label: String) : InstafelTask() {
             override fun execute() {
                 var done = 0
                 for (file in smaliUtils.getSmaliFilesByName("/")) {
@@ -78,20 +77,20 @@ class PrivacyHooks : InstafelPatch() {
                 if (done == 0) { Log.warning("$label method not found; skipping."); success("Skipped."); return }
                 success("$label switch added to $done method(s).")
             }
-        }
+    }
 
     override fun initializeTasks() = mutableListOf<InstafelTask>(
         @PInfos.TaskInfo("Typing indicator switch")
-        hook(
+        object : Hook(
             "indicate_activity",
             Regex("""^\.method\s+public\s+static\s+final\s+\w+\(L[^;]+;Ljava/lang/String;\)V$"""),
             "indicate_activity", "hideTyping", "ifl_typing_continue", "Typing indicator"
-        ),
+        ) {},
         @PInfos.TaskInfo("Read receipt switch")
-        hook(
+        object : Hook(
             "mark_thread_seen-",
             Regex("""^\.method\s+public\s+static\s+final\s+\w+\(Lcom/instagram/common/session/UserSession;L[^;]+;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;\)V$"""),
             "mark_thread_seen-", "hideSeen", "ifl_seen_continue", "Read receipt"
-        )
+        ) {}
     )
 }
