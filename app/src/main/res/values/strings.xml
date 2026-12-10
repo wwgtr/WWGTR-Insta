@@ -324,6 +324,8 @@
     <string name="ifl_shield_off">Screenshot shield: OFF (tap to hide screenshot alerts)</string>
     <string name="ifl_employee_on">Employee mode: ON (restart Instagram to apply)</string>
     <string name="ifl_employee_off">Employee mode: OFF (restart Instagram to apply)</string>
+    <string name="ifl_postbtn_on">Download buttons on posts: ON (tap to turn off)</string>
+    <string name="ifl_postbtn_off">Download buttons on posts: OFF (tap to turn on)</string>
     <string name="ifl_dmt_title">Saved chat</string>
     <string name="ifl_dmt_tap_edits">Tap to see the earlier versions</string>
     <string name="ifl_dmt_edits_title">Edit history</string>

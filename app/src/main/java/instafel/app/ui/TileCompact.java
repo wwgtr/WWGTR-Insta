@@ -53,9 +53,16 @@ public class TileCompact extends CardView  {
         }
     }
 
+    @Override
+    public boolean performClick() {
+        Icons.pop(iconView);
+        return super.performClick();
+    }
+
     public void setTitleText(String value) {
         if (value != null) {
             titleView.setText(value);
+            Icons.apply(iconView, value);
         } else {
             titleView.setText("Title");
         }

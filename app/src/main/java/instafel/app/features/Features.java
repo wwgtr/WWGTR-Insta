@@ -16,6 +16,7 @@ public final class Features {
     public static final String DM_SAVE = "dm_save";
     public static final String TRACE = "trace";
     public static final String TRACE_TAPS = "trace_taps";
+    public static final String POST_BUTTONS = "post_buttons";
 
     private static volatile Boolean shield;
     private static volatile Boolean employee;
@@ -62,7 +63,7 @@ public final class Features {
     }
 
     public static boolean get(Context context, String key) {
-        boolean def = EMPLOYEE.equals(key) || TRACE.equals(key) || DM_SAVE.equals(key);
+        boolean def = EMPLOYEE.equals(key) || TRACE.equals(key) || DM_SAVE.equals(key) || POST_BUTTONS.equals(key);
         return context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(key, def);
     }
 

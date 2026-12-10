@@ -299,6 +299,8 @@
     <string name="ifl_shield_off">درع لقطة الشاشة: متوقف (اضغط لإخفاء تنبيهات اللقطة)</string>
     <string name="ifl_employee_on">وضع الموظف: مفعّل (أعد تشغيل إنستغرام للتطبيق)</string>
     <string name="ifl_employee_off">وضع الموظف: متوقف (أعد تشغيل إنستغرام للتطبيق)</string>
+    <string name="ifl_postbtn_on">أزرار التنزيل على المنشورات: مفعّلة (اضغط للإيقاف)</string>
+    <string name="ifl_postbtn_off">أزرار التنزيل على المنشورات: متوقفة (اضغط للتشغيل)</string>
     <string name="ifl_dmt_title">المحادثة المحفوظة</string>
     <string name="ifl_dmt_tap_edits">اضغط لعرض النسخ السابقة</string>
     <string name="ifl_dmt_edits_title">سجل التعديلات</string>
