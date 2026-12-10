@@ -260,14 +260,14 @@
     <!-- MEDIA SAVER -->
     <string name="ifl_media_tile">حافظ الميديا (ريلز، قصص، صور، بصمات)</string>
     <string name="ifl_media_title">حافظ الميديا</string>
-    <string name="ifl_media_hint">افتح ما تريده في إنستغرام أولًا، ثم ارجع إلى هنا واضغط على العنصر لحفظه في المعرض.</string>
+    <string name="ifl_media_hint">تصفّح داخل إنستغرام أولاً (ريلز، صور، محادثات، بروفايلات) ثم ارجع واضغط على أي عنصر لتحميله.</string>
     <string name="ifl_media_all">الكل</string>
     <string name="ifl_media_video">فيديو</string>
     <string name="ifl_media_image">صورة</string>
     <string name="ifl_media_audio">صوت</string>
     <string name="ifl_media_refresh">تحديث</string>
     <string name="ifl_media_scanning">جارٍ البحث عن الميديا…</string>
-    <string name="ifl_media_empty">لم يُعثر على شيء. شاهد الميديا في إنستغرام أولًا ثم حدّث.</string>
+    <string name="ifl_media_empty">لم يُلتقط شيء بعد. افتح وسائط داخل إنستغرام ثم اضغط تحديث.</string>
     <string name="ifl_media_count">%1$d عنصر، الأحدث أولًا</string>
     <string name="ifl_media_saved">تم الحفظ في %1$s</string>
     <string name="ifl_media_save_failed">تعذّر الحفظ: %1$s</string>
@@ -303,5 +303,6 @@
     <string name="ifl_section_media">الوسائط والمكالمات</string>
     <string name="ifl_section_look">المظهر</string>
     <string name="ifl_section_tools">الأدوات</string>
+    <string name="ifl_media_downloading">جارٍ التحميل…</string>
     <!-- CRASH TOAST -->
 </resources>

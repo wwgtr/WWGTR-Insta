@@ -285,14 +285,14 @@
     <!-- MEDIA SAVER -->
     <string name="ifl_media_tile">Media saver (reels, stories, photos, voice)</string>
     <string name="ifl_media_title">Media saver</string>
-    <string name="ifl_media_hint">Open what you want in Instagram first, then come back here and tap an item to save it to your gallery.</string>
+    <string name="ifl_media_hint">Browse in Instagram first (reels, photos, chats, profiles), then come back and tap an item to download it.</string>
     <string name="ifl_media_all">All</string>
     <string name="ifl_media_video">Video</string>
     <string name="ifl_media_image">Photo</string>
     <string name="ifl_media_audio">Audio</string>
     <string name="ifl_media_refresh">Refresh</string>
     <string name="ifl_media_scanning">Looking for media…</string>
-    <string name="ifl_media_empty">Nothing found. View the media in Instagram first, then refresh.</string>
+    <string name="ifl_media_empty">Nothing captured yet. Open some media in Instagram, then refresh.</string>
     <string name="ifl_media_count">%1$d items, newest first</string>
     <string name="ifl_media_saved">Saved to %1$s</string>
     <string name="ifl_media_save_failed">Could not save: %1$s</string>
@@ -328,6 +328,7 @@
     <string name="ifl_section_media">MEDIA AND CALLS</string>
     <string name="ifl_section_look">APPEARANCE</string>
     <string name="ifl_section_tools">TOOLS</string>
+    <string name="ifl_media_downloading">Downloading…</string>
     <!-- CRASH TOAST -->
     <string name="ifl_crash_toast" translatable="false">Instafel crashed, visit Crash Reports for more details.</string>
 </resources>

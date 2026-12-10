@@ -162,6 +162,7 @@ public class ifl_a_menu extends AppCompatActivity {
     private void applyPickedFont(final android.net.Uri uri, final boolean emoji) {
         new Thread(() -> {
             final FontManager.Result r = FontManager.choose(ifl_a_menu.this, uri, emoji);
+            instafel.app.diag.Diag.note(emoji ? "font.emoji_pick" : "font.text_pick", r.name());
             runOnUiThread(() -> {
                 int msg;
                 switch (r) {

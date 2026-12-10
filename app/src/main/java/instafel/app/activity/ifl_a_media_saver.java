@@ -1,19 +1,17 @@
 package instafel.app.activity;
 
 import android.app.Activity;
-import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.media.MediaMetadataRetriever;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.LruCache;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.ImageView;
@@ -22,306 +20,241 @@ import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.text.DateFormat;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
-import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import instafel.app.R;
-import instafel.app.media.MediaSaver;
-import instafel.app.media.MediaScanner;
+import instafel.app.media.UrlCatalog;
+import instafel.app.media.UrlDownloader;
 
 /**
- * Lists the media Instagram has stored on this device (reels, stories, highlights, profile pictures,
- * chat media, voice messages, music tracks) and saves a chosen one to the gallery.
- * Built from code so it needs no layout resources.
+ * Lists the media links Instagram requested while you browsed and saves the one you tap.
+ * Light on memory: the list holds only addresses, rows are recycled, and the few thumbnails are
+ * decoded small into a cache capped at 6 MB.
  */
 public class ifl_a_media_saver extends Activity {
 
-    private static final long MAX_AGE_MS = 3L * 24 * 60 * 60 * 1000;
-    private static final int MAX_ITEMS = 300;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService thumbs = Executors.newFixedThreadPool(2);
+    private final ExecutorService saver = Executors.newSingleThreadExecutor();
+    private final Set<String> busy = new HashSet<>();
+    private final LruCache<String, Bitmap> cache = new LruCache<String, Bitmap>(6 * 1024 * 1024) {
+        @Override protected int sizeOf(String key, Bitmap value) { return value.getByteCount(); }
+    };
 
-    private final ExecutorService scanExecutor = Executors.newSingleThreadExecutor();
-    private final ExecutorService thumbExecutor = Executors.newFixedThreadPool(2);
-    private final LruCache<String, Bitmap> thumbs = new LruCache<>(80);
-    private final LruCache<String, String> details = new LruCache<>(400);
-
-    private final List<MediaScanner.Item> all = new ArrayList<>();
-    private final List<MediaScanner.Item> shown = new ArrayList<>();
-    private MediaScanner.Kind filter = null; // null = everything
-    private ItemAdapter adapter;
-    private TextView status;
+    private List<UrlCatalog.Entry> items = new ArrayList<>();
+    private UrlCatalog.Kind filter;
+    private TextView count;
+    private Adapter adapter;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        // Instagram's own theme lacks attributes plain TextViews need, so use a framework theme.
+        // Instagram's own theme lacks attributes plain views need, so use a framework theme.
         setTheme(android.R.style.Theme_DeviceDefault_NoActionBar);
         super.onCreate(savedInstanceState);
-        setContentView(buildUi());
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.parseColor("#101418"));
+        root.setPadding(dp(12), dp(36), dp(12), dp(8));
+
+        TextView title = text(getString(R.string.ifl_media_title), 22, Color.WHITE, true);
+        root.addView(title);
+        root.addView(text(getString(R.string.ifl_media_hint), 12, Color.parseColor("#8A94A0"), false));
+
+        LinearLayout chips = new LinearLayout(this);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        chips.addView(chip(R.string.ifl_media_all, null));
+        chips.addView(chip(R.string.ifl_media_video, UrlCatalog.Kind.VIDEO));
+        chips.addView(chip(R.string.ifl_media_image, UrlCatalog.Kind.IMAGE));
+        chips.addView(chip(R.string.ifl_media_audio, UrlCatalog.Kind.AUDIO));
+        Button refresh = new Button(this);
+        refresh.setText(R.string.ifl_media_refresh);
+        refresh.setOnClickListener(v -> reload());
+        chips.addView(refresh);
+        root.addView(chips);
+
+        count = text("", 12, Color.parseColor("#8A94A0"), false);
+        root.addView(count);
+
+        ListView list = new ListView(this);
+        list.setDividerHeight(0);
+        adapter = new Adapter();
+        list.setAdapter(adapter);
+        list.setOnItemClickListener((p, v, pos, id) -> save(items.get(pos)));
+        root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
+        setContentView(root);
         reload();
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (adapter != null) reload();
+    }
+
+    @Override
     protected void onDestroy() {
+        thumbs.shutdownNow();
+        saver.shutdown();
+        cache.evictAll();
         super.onDestroy();
-        scanExecutor.shutdownNow();
-        thumbExecutor.shutdownNow();
     }
 
-    // ---- UI -----------------------------------------------------------------------------------
-
-    private View buildUi() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.parseColor("#101418"));
-        root.setPadding(dp(12), dp(40), dp(12), dp(8));
-
-        TextView title = new TextView(this);
-        title.setText(R.string.ifl_media_title);
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        root.addView(title);
-
-        TextView hint = new TextView(this);
-        hint.setText(R.string.ifl_media_hint);
-        hint.setTextColor(Color.parseColor("#9AA4AE"));
-        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        hint.setPadding(0, dp(4), 0, dp(8));
-        root.addView(hint);
-
-        LinearLayout filters = new LinearLayout(this);
-        filters.setOrientation(LinearLayout.HORIZONTAL);
-        filters.addView(filterButton(R.string.ifl_media_all, null));
-        filters.addView(filterButton(R.string.ifl_media_video, MediaScanner.Kind.VIDEO));
-        filters.addView(filterButton(R.string.ifl_media_image, MediaScanner.Kind.IMAGE));
-        filters.addView(filterButton(R.string.ifl_media_audio, MediaScanner.Kind.AUDIO));
-        Button refresh = new Button(this);
-        refresh.setText(R.string.ifl_media_refresh);
-        refresh.setOnClickListener(v -> reload());
-        filters.addView(refresh);
-        root.addView(filters);
-
-        status = new TextView(this);
-        status.setTextColor(Color.parseColor("#9AA4AE"));
-        status.setPadding(0, dp(8), 0, dp(8));
-        status.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.addView(status);
-
-        ListView list = new ListView(this);
-        adapter = new ItemAdapter();
-        list.setAdapter(adapter);
-        list.setDividerHeight(0);
-        list.setOnItemClickListener((AdapterView<?> parent, View view, int position, long id) -> save(shown.get(position)));
-        root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        return root;
-    }
-
-    private Button filterButton(int label, final MediaScanner.Kind kind) {
+    private Button chip(int label, final UrlCatalog.Kind kind) {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
-        b.setOnClickListener(v -> {
-            filter = kind;
-            applyFilter();
-        });
+        b.setOnClickListener(v -> { filter = kind; reload(); });
         return b;
     }
 
-    // ---- data ---------------------------------------------------------------------------------
-
     private void reload() {
-        status.setText(R.string.ifl_media_scanning);
-        final Context app = getApplicationContext();
-        scanExecutor.execute(() -> {
-            final List<MediaScanner.Item> result;
-            try {
-                result = MediaScanner.scan(app, MAX_AGE_MS, MAX_ITEMS);
-            } catch (Throwable t) {
-                runOnUiThread(() -> status.setText(getString(R.string.ifl_media_save_failed, String.valueOf(t.getMessage()))));
-                return;
-            }
-            runOnUiThread(() -> {
-                all.clear();
-                all.addAll(result);
-                applyFilter();
-            });
-        });
-    }
-
-    private void applyFilter() {
-        shown.clear();
-        for (MediaScanner.Item i : all) if (filter == null || i.kind == filter) shown.add(i);
+        items = UrlCatalog.snapshot(filter);
+        count.setText(items.isEmpty() ? getString(R.string.ifl_media_empty) : getString(R.string.ifl_media_count, items.size()));
         adapter.notifyDataSetChanged();
-        status.setText(shown.isEmpty() ? getString(R.string.ifl_media_empty) : getString(R.string.ifl_media_count, shown.size()));
     }
 
-    private void save(final MediaScanner.Item item) {
-        final Context app = getApplicationContext();
-        scanExecutor.execute(() -> {
-            String message;
+    private void save(final UrlCatalog.Entry entry) {
+        synchronized (busy) {
+            if (!busy.add(entry.url)) return;
+        }
+        Toast.makeText(this, R.string.ifl_media_downloading, Toast.LENGTH_SHORT).show();
+        final android.content.Context app = getApplicationContext();
+        saver.execute(() -> {
+            String msg;
             try {
-                message = app.getString(R.string.ifl_media_saved, MediaSaver.save(app, item));
+                msg = app.getString(R.string.ifl_media_saved, UrlDownloader.save(app, entry));
             } catch (Throwable t) {
-                message = app.getString(R.string.ifl_media_save_failed, String.valueOf(t.getMessage()));
+                msg = app.getString(R.string.ifl_media_save_failed, String.valueOf(t.getMessage()));
             }
-            final String text = message;
-            runOnUiThread(() -> Toast.makeText(app, text, Toast.LENGTH_LONG).show());
+            final String shown = msg;
+            main.post(() -> Toast.makeText(app, shown, Toast.LENGTH_LONG).show());
+            synchronized (busy) { busy.remove(entry.url); }
         });
     }
 
-    // ---- list ---------------------------------------------------------------------------------
+    private void loadThumb(final UrlCatalog.Entry e, final ImageView view) {
+        Bitmap hit = cache.get(e.url);
+        if (hit != null) { view.setImageBitmap(hit); return; }
+        view.setImageBitmap(null);
+        try {
+            thumbs.execute(() -> {
+                final Bitmap b = fetchThumb(e.url);
+                if (b == null) return;
+                cache.put(e.url, b);
+                main.post(() -> { if (e.url.equals(view.getTag())) view.setImageBitmap(b); });
+            });
+        } catch (Throwable ignored) { }
+    }
 
-    private final class ItemAdapter extends BaseAdapter {
-        @Override public int getCount() { return shown.size(); }
-        @Override public Object getItem(int position) { return shown.get(position); }
-        @Override public long getItemId(int position) { return position; }
+    /** Reads at most 1.5 MB and decodes it to about 200 px. */
+    private Bitmap fetchThumb(String address) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(address).openConnection();
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(15000);
+            c.setRequestProperty("User-Agent", "Instagram 459.0.0.0.41 Android");
+            if (c.getResponseCode() != 200) return null;
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            try (InputStream in = c.getInputStream()) {
+                byte[] buf = new byte[16 * 1024];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    if (out.size() > 1536 * 1024) return null;
+                }
+            }
+            byte[] data = out.toByteArray();
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(data, 0, data.length, o);
+            int sample = 1;
+            while (o.outWidth / (sample * 2) >= 200) sample *= 2;
+            o = new BitmapFactory.Options();
+            o.inSampleSize = sample;
+            return BitmapFactory.decodeByteArray(data, 0, data.length, o);
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    private final class Adapter extends BaseAdapter {
+        @Override public int getCount() { return items.size(); }
+        @Override public Object getItem(int i) { return items.get(i); }
+        @Override public long getItemId(int i) { return i; }
 
         @Override
-        public View getView(int position, View convertView, ViewGroup parent) {
-            Row row;
-            if (convertView == null) {
-                row = new Row(parent.getContext());
-                convertView = row.root;
-                convertView.setTag(row);
-            } else {
-                row = (Row) convertView.getTag();
+        public View getView(int position, View convert, ViewGroup parent) {
+            LinearLayout row;
+            ImageView thumb;
+            TextView line1;
+            TextView line2;
+            if (convert == null) {
+                row = new LinearLayout(ifl_a_media_saver.this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(0, dp(6), 0, dp(6));
+                thumb = new ImageView(ifl_a_media_saver.this);
+                thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                thumb.setBackgroundColor(Color.parseColor("#1B232B"));
+                row.addView(thumb, new LinearLayout.LayoutParams(dp(64), dp(64)));
+                LinearLayout col = new LinearLayout(ifl_a_media_saver.this);
+                col.setOrientation(LinearLayout.VERTICAL);
+                col.setPadding(dp(12), 0, 0, 0);
+                line1 = text("", 15, Color.WHITE, true);
+                line2 = text("", 12, Color.parseColor("#8A94A0"), false);
+                col.addView(line1);
+                col.addView(line2);
+                row.addView(col);
+                row.setTag(new TextView[]{line1, line2});
+                thumb.setId(View.generateViewId());
+                row.setTag(R.id.ifl_tile_menu_misc, thumb);
+                convert = row;
             }
-            bind(row, shown.get(position));
-            return convertView;
+            row = (LinearLayout) convert;
+            thumb = (ImageView) row.getTag(R.id.ifl_tile_menu_misc);
+            TextView[] lines = (TextView[]) row.getTag();
+            UrlCatalog.Entry e = items.get(position);
+            String kind = e.kind == UrlCatalog.Kind.IMAGE ? getString(R.string.ifl_media_image)
+                    : e.kind == UrlCatalog.Kind.VIDEO ? getString(R.string.ifl_media_video) : getString(R.string.ifl_media_audio);
+            lines[0].setText(kind + " · " + e.ext.toUpperCase());
+            lines[1].setText(age(e.time) + (e.chunked ? " · stream" : ""));
+            thumb.setTag(e.url);
+            if (e.kind == UrlCatalog.Kind.IMAGE) loadThumb(e, thumb);
+            else thumb.setImageBitmap(null);
+            return row;
         }
     }
 
-    private final class Row {
-        final LinearLayout root;
-        final ImageView thumb;
-        final TextView line1;
-        final TextView line2;
-        volatile String boundKey;
-
-        Row(Context c) {
-            root = new LinearLayout(c);
-            root.setOrientation(LinearLayout.HORIZONTAL);
-            root.setGravity(Gravity.CENTER_VERTICAL);
-            root.setPadding(0, dp(6), 0, dp(6));
-            thumb = new ImageView(c);
-            thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            thumb.setBackgroundColor(Color.parseColor("#1D252D"));
-            root.addView(thumb, new LinearLayout.LayoutParams(dp(72), dp(72)));
-            LinearLayout texts = new LinearLayout(c);
-            texts.setOrientation(LinearLayout.VERTICAL);
-            texts.setPadding(dp(12), 0, 0, 0);
-            line1 = new TextView(c);
-            line1.setTextColor(Color.WHITE);
-            line1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-            line2 = new TextView(c);
-            line2.setTextColor(Color.parseColor("#9AA4AE"));
-            line2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            texts.addView(line1);
-            texts.addView(line2);
-            root.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        }
+    private String age(long time) {
+        long s = Math.max(0, (System.currentTimeMillis() - time) / 1000);
+        if (s < 60) return s + " s";
+        if (s < 3600) return (s / 60) + " min";
+        return (s / 3600) + " h";
     }
 
-    private void bind(final Row row, final MediaScanner.Item item) {
-        final String key = item.file.getAbsolutePath() + ":" + item.modified;
-        row.boundKey = key;
-        row.line1.setText(kindLabel(item) + "  ·  " + formatSize(item.size));
-        String when = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(new Date(item.modified));
-        String extra = details.get(key);
-        row.line2.setText(extra == null ? when : when + "  ·  " + extra);
-
-        Bitmap cached = thumbs.get(key);
-        if (cached != null) {
-            row.thumb.setImageBitmap(cached);
-            return;
-        }
-        row.thumb.setImageBitmap(null);
-        thumbExecutor.execute(() -> {
-            final Bitmap bmp = makeThumb(item);
-            final String info = describe(item);
-            if (bmp != null) thumbs.put(key, bmp);
-            if (info != null) details.put(key, info);
-            runOnUiThread(() -> {
-                if (key.equals(row.boundKey)) {
-                    if (bmp != null) row.thumb.setImageBitmap(bmp);
-                    if (info != null) row.line2.setText(row.line2.getText() + "  ·  " + info);
-                }
-            });
-        });
-    }
-
-    private String kindLabel(MediaScanner.Item item) {
-        switch (item.kind) {
-            case IMAGE: return getString(R.string.ifl_media_image);
-            case AUDIO: return getString(R.string.ifl_media_audio);
-            default: return getString(R.string.ifl_media_video);
-        }
-    }
-
-    private Bitmap makeThumb(MediaScanner.Item item) {
-        try {
-            if (item.kind == MediaScanner.Kind.IMAGE) {
-                BitmapFactory.Options o = new BitmapFactory.Options();
-                o.inJustDecodeBounds = true;
-                BitmapFactory.decodeFile(item.file.getAbsolutePath(), o);
-                int sample = 1;
-                while (o.outWidth / (sample * 2) >= 160 && o.outHeight / (sample * 2) >= 160) sample *= 2;
-                o = new BitmapFactory.Options();
-                o.inSampleSize = sample;
-                return BitmapFactory.decodeFile(item.file.getAbsolutePath(), o);
-            }
-            if (item.kind == MediaScanner.Kind.VIDEO) {
-                MediaMetadataRetriever r = new MediaMetadataRetriever();
-                try {
-                    r.setDataSource(item.file.getAbsolutePath());
-                    Bitmap frame = r.getFrameAtTime(0);
-                    return frame == null ? null : Bitmap.createScaledBitmap(frame, 160, Math.max(1, 160 * frame.getHeight() / Math.max(1, frame.getWidth())), true);
-                } finally {
-                    r.release();
-                }
-            }
-        } catch (Throwable ignored) {
-            // A thumbnail is optional; the file can still be saved.
-        }
-        return null;
-    }
-
-    /** Duration for audio/video, pixel size for images. */
-    private String describe(MediaScanner.Item item) {
-        try {
-            if (item.kind == MediaScanner.Kind.IMAGE) {
-                BitmapFactory.Options o = new BitmapFactory.Options();
-                o.inJustDecodeBounds = true;
-                BitmapFactory.decodeFile(item.file.getAbsolutePath(), o);
-                return o.outWidth > 0 ? o.outWidth + "x" + o.outHeight : null;
-            }
-            MediaMetadataRetriever r = new MediaMetadataRetriever();
-            try {
-                r.setDataSource(item.file.getAbsolutePath());
-                String d = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
-                String hasVideo = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO);
-                long ms = d == null ? 0 : Long.parseLong(d);
-                String time = String.format(Locale.US, "%d:%02d", ms / 60000, (ms / 1000) % 60);
-                boolean audioOnly = item.kind == MediaScanner.Kind.VIDEO && !"yes".equals(hasVideo);
-                return audioOnly ? getString(R.string.ifl_media_audio) + " " + time : time;
-            } finally {
-                r.release();
-            }
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
-
-    private static String formatSize(long bytes) {
-        if (bytes < 1024 * 1024) return String.format(Locale.US, "%.0f KB", bytes / 1024.0);
-        return String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0));
+    private TextView text(String s, int sp, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        return t;
     }
 
     private int dp(int v) {
-        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
+        return Math.round(v * getResources().getDisplayMetrics().density);
     }
 }

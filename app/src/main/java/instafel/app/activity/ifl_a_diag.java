@@ -102,6 +102,8 @@ public class ifl_a_diag extends Activity {
         sb.append("  frames recorded (mic/peer): ").append(Diag.get("call.frames_mic")).append(" / ")
                 .append(Diag.get("call.frames_peer")).append('\n');
         sb.append("  recordings started:         ").append(Diag.get("call.sessions")).append('\n');
+        sb.append("\nMEDIA\n");
+        sb.append("  links captured so far: ").append(Diag.get("media.urls_seen")).append('\n');
         sb.append("\nSWITCHES\n");
         sb.append("  screenshot shield: ").append(Features.get(this, Features.SCREENSHOT_SHIELD)).append('\n');
         sb.append("  employee mode:     ").append(Features.get(this, Features.EMPLOYEE)).append('\n');
