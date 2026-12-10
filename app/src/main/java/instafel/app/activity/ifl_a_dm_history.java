@@ -86,6 +86,13 @@ public class ifl_a_dm_history extends Activity {
             }
         };
         list.setAdapter(adapter);
+        list.setOnItemClickListener((p, v, pos, id) -> {
+            DmHistory.Entry e = items.get(pos);
+            if (e.thread == null) return;
+            android.content.Intent it = new android.content.Intent(this, ifl_a_dm_thread.class);
+            it.putExtra(ifl_a_dm_thread.EXTRA_THREAD, e.thread);
+            startActivity(it);
+        });
         root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(root);
         reload();

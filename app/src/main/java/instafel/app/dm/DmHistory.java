@@ -209,6 +209,48 @@ public final class DmHistory {
         return out;
     }
 
+    /** Every stored message of one conversation, oldest first. */
+    public static synchronized List<Entry> loadThread(Context context, String thread) {
+        List<Entry> out = new ArrayList<>();
+        try {
+            if (store == null) store = new Store(context.getApplicationContext());
+            SQLiteDatabase db = store.getReadableDatabase();
+            Cursor c = db.rawQuery("SELECT id, thread, ts, type, text, sender, status, COALESCE(deleted_at, first_seen) FROM msg WHERE thread=? ORDER BY ts ASC LIMIT 3000",
+                    new String[]{thread});
+            try {
+                while (c.moveToNext()) {
+                    Entry e = new Entry();
+                    e.id = c.getString(0); e.thread = c.getString(1); e.ts = c.getLong(2); e.type = c.getString(3);
+                    e.text = c.getString(4); e.sender = c.getString(5); e.status = c.getInt(6); e.at = c.getLong(7);
+                    out.add(e);
+                }
+            } finally {
+                c.close();
+            }
+        } catch (Throwable t) {
+            Diag.note("dm.history", "thread load failed: " + t);
+        }
+        return out;
+    }
+
+    /** All earlier versions of one message, oldest first, each as {text before, time}. */
+    public static synchronized List<String[]> edits(Context context, String messageId) {
+        List<String[]> out = new ArrayList<>();
+        try {
+            if (store == null) store = new Store(context.getApplicationContext());
+            SQLiteDatabase db = store.getReadableDatabase();
+            Cursor c = db.rawQuery("SELECT old_text, new_text, at FROM edit WHERE id=? ORDER BY at ASC", new String[]{messageId});
+            try {
+                while (c.moveToNext()) out.add(new String[]{c.getString(0), c.getString(1), String.valueOf(c.getLong(2))});
+            } finally {
+                c.close();
+            }
+        } catch (Throwable t) {
+            Diag.note("dm.history", "edits load failed: " + t);
+        }
+        return out;
+    }
+
     public static synchronized void clear(Context context) {
         try {
             if (store == null) store = new Store(context.getApplicationContext());

@@ -299,6 +299,10 @@
     <string name="ifl_shield_off">درع لقطة الشاشة: متوقف (اضغط لإخفاء تنبيهات اللقطة)</string>
     <string name="ifl_employee_on">وضع الموظف: مفعّل (أعد تشغيل إنستغرام للتطبيق)</string>
     <string name="ifl_employee_off">وضع الموظف: متوقف (أعد تشغيل إنستغرام للتطبيق)</string>
+    <string name="ifl_dmt_title">المحادثة المحفوظة</string>
+    <string name="ifl_dmt_tap_edits">اضغط لعرض النسخ السابقة</string>
+    <string name="ifl_dmt_edits_title">سجل التعديلات</string>
+    <string name="ifl_dmt_no_edits">لم تُسجَّل نسخ سابقة.</string>
     <string name="ifl_dmsave_on">حفظ الرسائل المحذوفة والمعدّلة: مفعّل (تُحفظ على هذا الجوال فقط)</string>
     <string name="ifl_dmsave_off">حفظ الرسائل المحذوفة والمعدّلة: متوقف (اضغط للتفعيل)</string>
     <string name="ifl_dmh_tile">الرسائل المحذوفة والمعدّلة</string>
