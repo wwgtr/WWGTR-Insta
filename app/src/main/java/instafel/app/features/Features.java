@@ -17,11 +17,15 @@ public final class Features {
     public static final String TRACE = "trace";
     public static final String TRACE_TAPS = "trace_taps";
     public static final String POST_BUTTONS = "post_buttons";
+    public static final String HIDE_TYPING = "hide_typing";
+    public static final String HIDE_SEEN = "hide_seen";
 
     private static volatile Boolean shield;
     private static volatile Boolean employee;
     private static volatile Boolean noAutoplay;
     private static volatile Boolean hideNotes;
+    private static volatile Boolean hideTyping;
+    private static volatile Boolean hideSeen;
 
     private Features() {}
 
@@ -53,6 +57,20 @@ public final class Features {
         return v;
     }
 
+    /** True while the typing indicator must not be sent. */
+    public static boolean hideTyping() {
+        Boolean v = hideTyping;
+        if (v == null) { v = read(HIDE_TYPING, false); hideTyping = v; }
+        return v;
+    }
+
+    /** True while opening a chat must not mark it as seen for the other person. */
+    public static boolean hideSeen() {
+        Boolean v = hideSeen;
+        if (v == null) { v = read(HIDE_SEEN, false); hideSeen = v; }
+        return v;
+    }
+
     public static void set(Context context, String key, boolean on) {
         context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .edit().putBoolean(key, on).apply();
@@ -60,6 +78,8 @@ public final class Features {
         if (EMPLOYEE.equals(key)) employee = on;
         if (NO_AUTOPLAY.equals(key)) noAutoplay = on;
         if (HIDE_NOTES.equals(key)) hideNotes = on;
+        if (HIDE_TYPING.equals(key)) hideTyping = on;
+        if (HIDE_SEEN.equals(key)) hideSeen = on;
     }
 
     public static boolean get(Context context, String key) {

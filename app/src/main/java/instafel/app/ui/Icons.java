@@ -82,6 +82,8 @@ public final class Icons {
         put(m, c, spec(MIC, "#E91E63", "#F48FB1"), R.string.ifl_voice_tile_title, 0);
         put(m, c, spec(CALL, "#00C853", "#B9F6CA"), R.string.ifl_call_tile_on, R.string.ifl_call_tile_off);
         put(m, c, spec(DOWNLOAD, "#0091EA", "#80D8FF"), R.string.ifl_media_tile, 0);
+        put(m, c, spec(CHAT, "#FF4081", "#FF9E80"), R.string.ifl_typing_on, R.string.ifl_typing_off);
+        put(m, c, spec(EYE_OFF, "#651FFF", "#B388FF"), R.string.ifl_seen_on, R.string.ifl_seen_off);
         put(m, c, spec(DOWNLOAD, "#00B0FF", "#18FFFF"), R.string.ifl_postbtn_on, R.string.ifl_postbtn_off);
         return m;
     }
