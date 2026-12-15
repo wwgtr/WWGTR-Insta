@@ -1,0 +1,9 @@
+java files: 222388
+
+===== PATTERN: LengthFilter(
+--- files with matches (count per file, top 40)
+--- matching lines (max 40)
+
+===== PATTERN: pog_bubble_text
+--- files with matches (count per file, top 40)
+--- matching lines (max 40)
