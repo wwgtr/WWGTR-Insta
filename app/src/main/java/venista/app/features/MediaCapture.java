@@ -140,31 +140,48 @@ public final class MediaCapture {
     private static void considerReel(Object item) {
         if (item == null) return;
         if (SEEN.put(item, Boolean.TRUE) != null) return; // same reel reached via another hook/frame
-        String json = toJson(item);
-        if (json == null) return;
-        JSONObject o;
-        try { o = new JSONObject(json); } catch (Throwable t) { return; }
-        String owner = findUsername(o);
+        // Pando trees don't serialize to useful JSON, so read fields via the same getters the
+        // working mention code uses: a reel carries a "user" sub-tree and, when live, a "broadcast".
+        Object userTree = treeChild(item, "user");
+        if (userTree == null) userTree = treeChild(item, "owner");
+        String owner = userTree != null ? lower(treeStr(userTree, "username")) : lower(treeStr(item, "username"));
+
         Application app = app();
         if (app == null) return;
-        // store the whole reel JSON per owner (mentions/expiry resolved from it later)
-        if (owner != null) {
-            long expire = o.optLong("expiring_at", o.optLong("latest_reel_media", 0));
-            Archive.get(app).putStory("reel|" + owner, owner, expire, json);
-        }
-        // a live user has a broadcast object somewhere in the reel
-        JSONObject b = findBroadcast(o);
-        if (b != null) {
-            String bid = b.optString("id", b.optString("broadcast_id", null));
-            String status = b.optString("broadcast_status", b.optString("dash_playback_url", null) != null ? "active" : null);
-            long viewers = b.optLong("viewer_count", 0);
-            String bUser = findUsername(b);
-            Archive.get(app).putLive(bid != null ? bid : "reel|" + owner, bUser != null ? bUser : owner, status, viewers, b.toString());
+
+        Object b = treeChild(item, "broadcast");
+        boolean live = b != null;
+        if (live) {
+            String bid = treeStr(b, "id");
+            if (bid == null) bid = treeStr(b, "broadcast_id");
+            String status = treeStr(b, "broadcast_status");
+            Object bUserTree = treeChild(b, "user");
+            String bUser = bUserTree != null ? lower(treeStr(bUserTree, "username")) : owner;
+            Archive.get(app).putLive(bid != null ? bid : "reel|" + bUser, bUser, status != null ? status : "active", 0, "{}");
             if (++lives <= 5 || lives % 10 == 0)
-                Trace.step("cache.live", "live @" + (bUser != null ? bUser : owner) + " bid=" + bid + " status=" + status);
+                Trace.step("cache.live", "live @" + bUser + " bid=" + bid + " status=" + status);
         }
         if (++reels <= 5 || reels % 25 == 0)
-            Trace.step("cache.reel", "reel #" + reels + " @" + owner + " mentions=" + mentionsIn(json).size() + (b != null ? " LIVE" : ""));
+            Trace.step("cache.reel", "reel #" + reels + " @" + owner + (live ? " LIVE" : ""));
+    }
+
+    private static String lower(String s) { return s == null ? null : s.toLowerCase(Locale.ROOT); }
+
+    /** A sub-tree of a Pando tree by key, via the same getter the mention code relies on. */
+    private static Object treeChild(Object tree, String key) {
+        try {
+            java.lang.reflect.Method m = tree.getClass().getMethod("getOptionalTreeValueByHashCode", int.class, Class.class, int.class);
+            return m.invoke(tree, key.hashCode(), tree.getClass(), 0);
+        } catch (Throwable t) { return null; }
+    }
+
+    /** A string field of a Pando tree by key. */
+    private static String treeStr(Object tree, String key) {
+        try {
+            java.lang.reflect.Method s = tree.getClass().getMethod("getOptionalStringValueByHashCode", int.class);
+            Object u = s.invoke(tree, key.hashCode());
+            return u instanceof String && !((String) u).isEmpty() ? (String) u : null;
+        } catch (Throwable t) { return null; }
     }
 
     // One-time diagnostic: reveal the real JSON shape so owner/mention extraction can be fixed.
@@ -181,25 +198,6 @@ public final class MediaCapture {
         } catch (Throwable ignored) { }
     }
 
-    // Finds a nested broadcast object (has broadcast_id / dash url) anywhere in the reel JSON.
-    private static JSONObject findBroadcast(Object node) {
-        if (node instanceof JSONObject) {
-            JSONObject o = (JSONObject) node;
-            if (o.has("broadcast_id") || o.has("dash_abr_playback_url") || o.has("dash_playback_url")
-                    || (o.has("broadcast_status") && o.has("id"))) return o;
-            for (java.util.Iterator<String> it = o.keys(); it.hasNext(); ) {
-                JSONObject r = findBroadcast(o.opt(it.next()));
-                if (r != null) return r;
-            }
-        } else if (node instanceof JSONArray) {
-            JSONArray a = (JSONArray) node;
-            for (int i = 0; i < a.length(); i++) {
-                JSONObject r = findBroadcast(a.opt(i));
-                if (r != null) return r;
-            }
-        }
-        return null;
-    }
 
     /** Usernames (lowercase) that Instagram showed us are live, for badging search results. */
     public static Set<String> liveUsernames() {
