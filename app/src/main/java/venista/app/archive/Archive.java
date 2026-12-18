@@ -35,7 +35,7 @@ public final class Archive extends SQLiteOpenHelper {
     }
 
     private Archive(Context c) {
-        super(c.getApplicationContext(), "ifl_archive.db", null, 4);
+        super(c.getApplicationContext(), "ifl_archive.db", null, 5);
     }
 
     public static synchronized Archive get(Context c) {
@@ -49,11 +49,17 @@ public final class Archive extends SQLiteOpenHelper {
         visitsTable(db);
         mediaTables(db);
         notesTable(db);
+        usersTable(db);
     }
 
     // A private note and tags the user keeps against an account, on this phone only.
     private static void notesTable(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE IF NOT EXISTS notes (username TEXT PRIMARY KEY, note TEXT, at INTEGER)");
+    }
+
+    // Learned pk -> username map, so a numeric id from the reel cache can be shown as a @handle.
+    private static void usersTable(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS users (pk TEXT PRIMARY KEY, username TEXT, at INTEGER)");
     }
 
     private static void visitsTable(SQLiteDatabase db) {
@@ -72,6 +78,46 @@ public final class Archive extends SQLiteOpenHelper {
         if (o < 2) visitsTable(db);
         if (o < 3) mediaTables(db);
         if (o < 4) notesTable(db);
+        if (o < 5) usersTable(db);
+    }
+
+    /** Learn a pk -> username mapping (ignored if either is empty). */
+    public void putUser(String pk, String username) {
+        if (pk == null || pk.isEmpty() || username == null || username.isEmpty()) return;
+        try {
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put("pk", pk);
+            v.put("username", username.toLowerCase());
+            v.put("at", System.currentTimeMillis());
+            getWritableDatabase().insertWithOnConflict("users", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+        } catch (Throwable ignored) { }
+    }
+
+    /** The learned username for a pk, or null. */
+    public String userName(String pk) {
+        if (pk == null || pk.isEmpty()) return null;
+        android.database.Cursor c = null;
+        try {
+            c = getReadableDatabase().rawQuery("SELECT username FROM users WHERE pk=?", new String[]{pk});
+            if (c.moveToFirst()) return c.getString(0);
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) try { c.close(); } catch (Throwable ignored) { }
+        }
+        return null;
+    }
+
+    /** How many pk -> username mappings are known. */
+    public int userCount() {
+        android.database.Cursor c = null;
+        try {
+            c = getReadableDatabase().rawQuery("SELECT COUNT(*) FROM users", null);
+            if (c.moveToFirst()) return c.getInt(0);
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) try { c.close(); } catch (Throwable ignored) { }
+        }
+        return 0;
     }
 
     /** Saves (or clears) the private note the user keeps against an account. */

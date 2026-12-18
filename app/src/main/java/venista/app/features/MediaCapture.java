@@ -209,9 +209,15 @@ public final class MediaCapture {
         // ReelResponseItem is a plain model object (not a Pando tree) with obfuscated fields. Its
         // user dict is marked by the literal "XDTUserDict"; find that object, then read the @handle
         // (not the pk, not the reel-type token) from it.
+        // Path B: harvest every pk<->handle pair reachable in this item, so numeric-only ids can be
+        // shown as @handles later (and so we learn whether handles are reachable here at all).
+        harvestUsers(item, 3, app);
+
         Object userDict = findDict(item, "XDTUserDict", 2);
         String owner = usernameOf(userDict);
         String pk = userDict != null ? pkOf(userDict) : null;
+        if (owner == null && pk != null) owner = Archive.get(app).userName(pk); // resolve via learned map
+        if (owner != null && pk != null) Archive.get(app).putUser(pk, owner);
 
         Object b = findByClassHint(item, "broadcast");
         if (b == null) b = findByClassHint(item, "live");
@@ -220,6 +226,7 @@ public final class MediaCapture {
             Object bDict = findDict(b, "XDTUserDict", 2);
             String bu = usernameOf(bDict);
             String bpk = bDict != null ? pkOf(bDict) : pk;
+            if (bu == null && bpk != null) bu = Archive.get(app).userName(bpk); // resolve via learned map
             String key = idOf(b);
             if (key == null) key = bu != null ? "u:" + bu : "pk:" + bpk;
             Archive.get(app).putLive(key, bu != null ? bu : (bpk != null ? "id:" + bpk : "?"), "active", 0, "{}");
@@ -228,6 +235,33 @@ public final class MediaCapture {
         }
         if (++reels <= 5 || reels % 25 == 0)
             Trace.step("cache.reel", "reel #" + reels + " " + (owner != null ? "@" + owner : "id:" + pk) + (live ? " LIVE" : ""));
+    }
+
+    private static int learned;
+
+    /**
+     * Walk the object graph (bounded depth) and store every pk<->handle pair found on a user dict.
+     * This is Path B: it turns the numeric ids the reel cache carries into @handles, and it also
+     * reveals whether handles are reachable in these objects at all.
+     */
+    private static void harvestUsers(Object o, int depth, Application app) {
+        if (o == null || depth < 0) return;
+        for (java.lang.reflect.Field f : allFields(o.getClass())) {
+            Object v = readField(f, o);
+            if (v == null || v instanceof String || v instanceof Number || v instanceof Boolean) continue;
+            if (v instanceof java.util.Collection) {
+                int n = 0;
+                for (Object e : (java.util.Collection<?>) v) { if (n++ >= 12) break; harvestUsers(e, depth - 1, app); }
+                continue;
+            }
+            if (v.getClass().isArray()) continue;
+            String h = usernameOf(v), p = pkOf(v);
+            if (h != null && p != null) {
+                Archive.get(app).putUser(p, h);
+                if (++learned <= 5 || learned % 25 == 0) Trace.step("user.learn", "pk " + p + " -> @" + h + " (total " + Archive.get(app).userCount() + ")");
+            }
+            harvestUsers(v, depth - 1, app);
+        }
     }
 
     // ---- reflection helpers for Instagram's obfuscated model objects ----
