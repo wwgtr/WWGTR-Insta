@@ -137,9 +137,51 @@ public final class MediaCapture {
         }
     }
 
+    private static int reelDiag;
+
+    /**
+     * One-time shape probe (first few reel items). The getter-by-name approach returns @null on
+     * 459, so dump the real class and which keys/children actually resolve — then owner/live
+     * extraction can be fixed precisely instead of guessing field names.
+     */
+    private static void probeReel(Object item) {
+        if (reelDiag >= 3) return;
+        reelDiag++;
+        try {
+            Class<?> c = item.getClass();
+            boolean pStr = hasMethod(c, "getOptionalStringValueByHashCode");
+            boolean pTree = hasMethod(c, "getOptionalTreeValueByHashCode");
+            Trace.step("reel.shape", "#" + reelDiag + " class=" + c.getName() + " pandoStr=" + pStr + " pandoTree=" + pTree);
+            for (String k : new String[]{"username", "id", "pk", "reel_type", "strong_id__", "media_ids"}) {
+                String v = treeStr(item, k);
+                if (v != null) Trace.step("reel.shape", "#" + reelDiag + " str[" + k + "]=" + v);
+            }
+            for (String k : new String[]{"user", "owner", "reel", "media", "items"}) {
+                Object ch = treeChild(item, k);
+                if (ch != null) Trace.step("reel.shape", "#" + reelDiag + " child[" + k + "]=" + ch.getClass().getSimpleName()
+                        + " username=" + treeStr(ch, "username"));
+            }
+            // also list declared fields, in case it is a plain model object (not a Pando tree)
+            if (!pStr && !pTree) {
+                StringBuilder fs = new StringBuilder();
+                java.lang.reflect.Field[] df = c.getDeclaredFields();
+                for (int i = 0; i < df.length && i < 20; i++) { if (fs.length() > 0) fs.append(','); fs.append(df[i].getName()); }
+                Trace.step("reel.shape", "#" + reelDiag + " fields: " + fs);
+            }
+        } catch (Throwable t) {
+            Trace.step("reel.shape", "#" + reelDiag + " probe failed: " + t);
+        }
+    }
+
+    private static boolean hasMethod(Class<?> c, String name) {
+        for (Method m : c.getMethods()) if (m.getName().equals(name)) return true;
+        return false;
+    }
+
     private static void considerReel(Object item) {
         if (item == null) return;
         if (SEEN.put(item, Boolean.TRUE) != null) return; // same reel reached via another hook/frame
+        probeReel(item);
         // Pando trees don't serialize to useful JSON, so read fields via the same getters the
         // working mention code uses: a reel carries a "user" sub-tree and, when live, a "broadcast".
         Object userTree = treeChild(item, "user");

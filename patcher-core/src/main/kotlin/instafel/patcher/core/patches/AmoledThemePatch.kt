@@ -59,17 +59,35 @@ class AmoledThemePatch : InstafelPatch() {
         return Triple(if (palettes[key] == null) "amoled" else key, p.first, p.second)
     }
 
-    // "@color/bds_black" keeps builds byte-identical for pure black; otherwise a literal hex.
-    private fun xml(hex: String) = if (hex == "000000") "@color/bds_black" else "#FF${hex.uppercase()}"
+    // style items require a resource REFERENCE (aapt rejects a raw hex there), so the palette is
+    // defined as real colour resources (venista_bg / venista_surface) and everything points at them.
+    private val bgRef = "@color/venista_bg"
+    private val surfaceRef = "@color/venista_surface"
     private fun smali(hex: String) = "0xff${hex.lowercase()}L"
 
     override fun initializeTasks() = mutableListOf(
 
+        @PInfos.TaskInfo("Define theme colour resources")
+        object : InstafelTask() {
+            override fun execute() {
+                val (_, bg, surface) = chosen()
+                val file = baseColorsFile()
+                if (file == null) {
+                    Log.info("res/values/colors.xml not found; cannot define theme colours")
+                    return
+                }
+                val doc = loadXML(file)
+                ensureColor(doc, "venista_bg", "#FF${bg.uppercase()}")
+                ensureColor(doc, "venista_surface", "#FF${surface.uppercase()}")
+                saveXML(doc, file)
+                success("Theme colours defined (#$bg / #$surface)")
+            }
+        },
+
         @PInfos.TaskInfo("Patch night mode colors")
         object : InstafelTask() {
             override fun execute() {
-                val (_, _, surface) = chosen()
-                val value = xml(surface)
+                val value = surfaceRef
                 val files = scanForColors("values-night")
 
                 if (files.isEmpty()) {
@@ -96,8 +114,7 @@ class AmoledThemePatch : InstafelPatch() {
         @PInfos.TaskInfo("Patch dark root backgrounds")
         object : InstafelTask() {
             override fun execute() {
-                val (_, bg, _) = chosen()
-                val value = xml(bg)
+                val value = bgRef
                 val files = scanForStyles()
 
                 if (files.isEmpty()) {
@@ -198,6 +215,35 @@ class AmoledThemePatch : InstafelPatch() {
 
         Log.info("Found ${result.size} colors.xml in $folder")
         return result
+    }
+
+    // The default res/values/colors.xml (not values-night, values-v21, etc.) so the colours
+    // resolve in every configuration.
+    private fun baseColorsFile(): File? {
+        val baseDir = getProjectDir()
+        return baseDir.walkTopDown().firstOrNull { file ->
+            val path = file.absolutePath.replace("\\", "/")
+            file.isFile && file.name == "colors.xml" && path.contains("/res/values/colors.xml")
+        }
+    }
+
+    // Add the colour if missing, otherwise update it in place.
+    private fun ensureColor(doc: org.w3c.dom.Document, name: String, value: String) {
+        val colors = doc.getElementsByTagName("color")
+        for (i in 0 until colors.length) {
+            val el = colors.item(i) as org.w3c.dom.Element
+            if (el.getAttribute("name") == name) {
+                el.textContent = value
+                Log.info("color $name updated -> $value")
+                return
+            }
+        }
+        val resources = doc.getElementsByTagName("resources").item(0)
+        val el = doc.createElement("color")
+        el.setAttribute("name", name)
+        el.textContent = value
+        resources.appendChild(el)
+        Log.info("color $name created -> $value")
     }
 
     private fun scanForStyles(): List<File> {
