@@ -21,32 +21,12 @@ jobs:
         with:
           packages: "platform-tools platforms;android-36 build-tools;36.0.0"
 
-      - name: Fetch smali / baksmali
+      - name: Fetch apktool
         run: |
           set -euo pipefail
-          mkdir -p tools
-          M=https://repo1.maven.org/maven2
-          get() { # $1=outfile  $2...=candidate urls
-            out="$1"; shift
-            for u in "$@"; do
-              echo "try $u"
-              if curl -fL --retry 3 -o "$out" "$u"; then
-                # a real jar is a zip (PK) and more than a few KB
-                if [ "$(stat -c%s "$out")" -gt 100000 ] && head -c2 "$out" | grep -q PK; then echo "ok $u"; return 0; fi
-              fi
-            done
-            echo "FAILED to fetch $out"; return 1
-          }
-          get tools/baksmali.jar \
-            "$M/com/android/tools/smali/smali-baksmali/3.0.5/smali-baksmali-3.0.5-fat.jar" \
-            "$M/com/android/tools/smali/smali-baksmali/3.0.3/smali-baksmali-3.0.3-fat.jar" \
-            "$M/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar"
-          get tools/smali.jar \
-            "$M/com/android/tools/smali/smali/3.0.5/smali-3.0.5-fat.jar" \
-            "$M/com/android/tools/smali/smali/3.0.3/smali-3.0.3-fat.jar" \
-            "$M/org/smali/smali/2.5.2/smali-2.5.2.jar"
-          java -jar tools/baksmali.jar --version || true
-          java -jar tools/smali.jar --version || true
+          curl -fL --retry 3 -o apktool.jar \
+            https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar
+          java -jar apktool.jar --version
 
       - name: Reassemble Honista APK
         run: |
@@ -54,41 +34,38 @@ jobs:
           cat honista/parts/part_* > honista.apk
           ls -l honista.apk
 
-      - name: Extract target dex (classes19 holds com/instagram/app/App)
-        run: |
-          set -euo pipefail
-          mkdir -p work/dexes
-          unzip -o honista.apk classes19.dex -d work/dexes
-
-      - name: Decompile classes19
-        run: java -jar tools/baksmali.jar d work/dexes/classes19.dex -o work/smali19
+      - name: Decode (dex -> smali, resources kept raw)
+        run: java -jar apktool.jar d -r -f honista.apk -o proj
 
       - name: Inject Tracer.install into App.onCreate
-        run: python3 honista/inject_app.py work/smali19/com/instagram/app/App.smali
+        run: |
+          set -euo pipefail
+          APP=$(find proj -path '*com/instagram/app/App.smali' | head -1)
+          echo "App smali: $APP"
+          test -n "$APP"
+          python3 honista/inject_app.py "$APP"
 
-      - name: Recompile classes19
-        run: java -jar tools/smali.jar a work/smali19 -o work/classes19.dex --api 28
+      - name: Rebuild APK (no resource recompile)
+        run: java -jar apktool.jar b proj -o honista_mod.apk
 
-      - name: Compile Tracer -> classes20.dex
+      - name: Compile Tracer -> next classesN.dex and append
         run: |
           set -euo pipefail
           ANDROID_JAR="$ANDROID_SDK_ROOT/platforms/android-36/android.jar"
           BT="$ANDROID_SDK_ROOT/build-tools/36.0.0"
-          mkdir -p work/tracer_classes work/tracer_out
-          javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -d work/tracer_classes \
-            $(find honista/inject -name '*.java')
-          "$BT/d8" --min-api 28 --output work/tracer_out \
-            $(find work/tracer_classes -name '*.class')
-          mv work/tracer_out/classes.dex work/classes20.dex
-
-      - name: Repackage (replace classes19, add classes20, drop old signature)
-        run: |
-          set -euo pipefail
-          cp honista.apk honista_mod.apk
-          cp work/classes19.dex classes19.dex
-          cp work/classes20.dex classes20.dex
-          zip -d honista_mod.apk 'META-INF/*.RSA' 'META-INF/*.SF' 'META-INF/*.MF' 'META-INF/*.EC' || true
-          zip -j honista_mod.apk classes19.dex classes20.dex
+          mkdir -p tc out
+          javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -d tc $(find honista/inject -name '*.java')
+          "$BT/d8" --min-api 28 --output out $(find tc -name '*.class')
+          # pick the next sequential dex index so ART loads it (no gaps allowed)
+          max=1
+          for f in $(unzip -Z1 honista_mod.apk 'classes*.dex'); do
+            n=$(echo "$f" | sed -E 's/classes([0-9]*)\.dex/\1/'); n=${n:-1}
+            if [ "$n" -gt "$max" ]; then max=$n; fi
+          done
+          next=$((max+1))
+          cp out/classes.dex "classes${next}.dex"
+          echo "appending classes${next}.dex"
+          zip -j honista_mod.apk "classes${next}.dex"
 
       - name: Align and sign
         run: |
