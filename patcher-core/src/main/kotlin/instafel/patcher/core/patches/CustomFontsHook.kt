@@ -103,25 +103,34 @@ class CustomFontsHook : InstafelPatch() {
                     val raw = file.readText()
                     if (!raw.contains("Landroid/graphics/Typeface;->create(") &&
                         !raw.contains("Landroid/graphics/Typeface;->defaultFromStyle(")) continue
-                    val content = raw.lines().toMutableList()
+                    val src = raw.lines().toMutableList()
+                    val out = ArrayList<String>(src.size + 16)
                     var changed = false
                     var i = 0
-                    while (i < content.size) {
-                        if (createCall.matches(content[i])) {
-                            val next = (i + 1 until minOf(i + 4, content.size)).firstOrNull { content[it].isNotBlank() }
-                            val reg = next?.let { moveResult.matchEntire(content[it])?.groupValues?.get(1) }
-                            if (next != null && reg != null) {
-                                if (next + 1 < content.size && content[next + 1].contains("FontManager;->map")) { i = next + 1; continue }
-                                content.add(next + 1, "\n    " + mapCall.format(reg, reg) + "\n\n    move-result-object $reg")
-                                changed = true
-                                sites++
-                                i = next + 1
+                    while (i < src.size) {
+                        val line = src[i]
+                        if (line.trim().startsWith(".method")) {
+                            var j = i
+                            while (j < src.size && !src[j].trim().startsWith(".end method")) j++
+                            val end = minOf(j, src.size - 1)
+                            val method = ArrayList(src.subList(i, end + 1))
+                            // A method that also handles Drawables reuses the same registers for
+                            // Typeface and Drawable; mapping a Typeface there makes the verifier see
+                            // "Typeface but expected Drawable" and rejects the class. Skip those.
+                            if (method.joinToString("\n").contains("Landroid/graphics/drawable/")) {
+                                out.addAll(method)
+                            } else {
+                                val n = routeCreatesInMethod(method)
+                                if (n > 0) { changed = true; sites += n }
+                                out.addAll(method)
                             }
+                            i = end + 1
+                        } else {
+                            out.add(line); i++
                         }
-                        i++
                     }
                     if (changed) {
-                        smaliUtils.writeContentIntoFile(path, content)
+                        smaliUtils.writeContentIntoFile(path, out)
                         files++
                     }
                 }
@@ -221,27 +230,32 @@ class CustomFontsHook : InstafelPatch() {
                     if (!path.endsWith(".smali") || path.contains("/venista/")) continue
                     val raw = file.readText()
                     if (!raw.contains("->setTypeface(Landroid/graphics/Typeface;")) continue
-                    val content = raw.lines().toMutableList()
+                    val src = raw.lines().toMutableList()
+                    val out = ArrayList<String>(src.size + 16)
                     var changed = false
                     var i = 0
-                    while (i < content.size) {
-                        val m = setCall.matchEntire(content[i])
-                        if (m != null) {
-                            if (i > 0 && content[i - 1].contains("FontManager;->map")) { i++; continue }
-                            val regs = m.groupValues[1].split(",").map { it.trim() }
-                            // {receiver, typeface[, style]}: the typeface is the second register.
-                            if (regs.size >= 2 && !regs[1].contains("..") && regs[1].isNotEmpty()) {
-                                val reg = regs[1]
-                                content.add(i, "    " + mapCall.format(reg, reg) + "\n\n    move-result-object $reg\n")
-                                changed = true
-                                sites++
-                                i++
+                    while (i < src.size) {
+                        val line = src[i]
+                        if (line.trim().startsWith(".method")) {
+                            var j = i
+                            while (j < src.size && !src[j].trim().startsWith(".end method")) j++
+                            val end = minOf(j, src.size - 1)
+                            val method = ArrayList(src.subList(i, end + 1))
+                            // same Typeface/Drawable register-collision guard as the create sweep
+                            if (method.joinToString("\n").contains("Landroid/graphics/drawable/")) {
+                                out.addAll(method)
+                            } else {
+                                val n = routeSetTypefaceInMethod(method)
+                                if (n > 0) { changed = true; sites += n }
+                                out.addAll(method)
                             }
+                            i = end + 1
+                        } else {
+                            out.add(line); i++
                         }
-                        i++
                     }
                     if (changed) {
-                        smaliUtils.writeContentIntoFile(path, content)
+                        smaliUtils.writeContentIntoFile(path, out)
                         files++
                     }
                 }
@@ -250,4 +264,49 @@ class CustomFontsHook : InstafelPatch() {
             }
         }
     )
+
+    /**
+     * Within a single method's lines, insert a FontManager.map() after each Typeface.create result.
+     * Operates on the method in isolation so index shifts from insertion stay local. Returns the
+     * number of sites routed.
+     */
+    private fun routeCreatesInMethod(method: MutableList<String>): Int {
+        var sites = 0
+        var i = 0
+        while (i < method.size) {
+            if (createCall.matches(method[i])) {
+                val next = (i + 1 until minOf(i + 4, method.size)).firstOrNull { method[it].isNotBlank() }
+                val reg = next?.let { moveResult.matchEntire(method[it])?.groupValues?.get(1) }
+                if (next != null && reg != null) {
+                    if (next + 1 < method.size && method[next + 1].contains("FontManager;->map")) { i = next + 1; continue }
+                    method.add(next + 1, "\n    " + mapCall.format(reg, reg) + "\n\n    move-result-object $reg")
+                    sites++
+                    i = next + 1
+                }
+            }
+            i++
+        }
+        return sites
+    }
+
+    /** Within one method, insert FontManager.map() before each setTypeface call's typeface arg. */
+    private fun routeSetTypefaceInMethod(method: MutableList<String>): Int {
+        var sites = 0
+        var i = 0
+        while (i < method.size) {
+            val m = setCall.matchEntire(method[i])
+            if (m != null) {
+                if (i > 0 && method[i - 1].contains("FontManager;->map")) { i++; continue }
+                val regs = m.groupValues[1].split(",").map { it.trim() }
+                if (regs.size >= 2 && !regs[1].contains("..") && regs[1].isNotEmpty()) {
+                    val reg = regs[1]
+                    method.add(i, "    " + mapCall.format(reg, reg) + "\n\n    move-result-object $reg\n")
+                    sites++
+                    i++
+                }
+            }
+            i++
+        }
+        return sites
+    }
 }
