@@ -56,6 +56,7 @@ public final class Features {
     public static final String HIDE_SEEN = "hide_seen";
     public static final String KEEP_VIEW_ONCE = "keep_view_once";
     public static final String LOCAL_BADGE = "local_badge";
+    public static final String RECORDER = "recorder";
     public static final String HIDE_THREADS = "hide_threads";
     public static final String DM_FULL_DATES = "dm_full_dates";
     public static final String MAX_VIDEO_QUALITY = "max_video_quality";
@@ -68,6 +69,7 @@ public final class Features {
     private static volatile Boolean hideSeen;
     private static volatile Boolean keepViewOnce;
     private static volatile Boolean localBadge;
+    private static volatile Boolean recorder;
     private static volatile Boolean hideThreads;
     private static volatile Boolean dmFullDates;
     private static volatile Boolean maxVideoQuality;
@@ -130,6 +132,12 @@ public final class Features {
         return v;
     }
 
+    public static boolean recorder() {
+        Boolean v = recorder;
+        if (v == null) { v = read(RECORDER, true); recorder = v; } // on by default
+        return v;
+    }
+
     /** True while Threads cards are folded away in the feed. */
     public static boolean hideThreads() {
         Boolean v = hideThreads;
@@ -162,6 +170,7 @@ public final class Features {
         if (HIDE_SEEN.equals(key)) hideSeen = on;
         if (KEEP_VIEW_ONCE.equals(key)) keepViewOnce = on;
         if (LOCAL_BADGE.equals(key)) localBadge = on;
+        if (RECORDER.equals(key)) recorder = on;
         if (HIDE_THREADS.equals(key)) hideThreads = on;
         if (DM_FULL_DATES.equals(key)) dmFullDates = on;
         if (MAX_VIDEO_QUALITY.equals(key)) maxVideoQuality = on;

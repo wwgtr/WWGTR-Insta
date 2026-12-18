@@ -57,6 +57,7 @@ public class AppInit {
         start("UiHider", () -> venista.app.ui.UiHider.start(application));
         start("BadgePainter", () -> venista.app.ui.BadgePainter.start(application));
         start("ReelDownloadButton", () -> venista.app.media.ReelDownloadButton.start(application));
+        start("RecordButton", () -> venista.app.record.RecordButton.start(application));
         start("Cleaner", () -> venista.app.ui.Cleaner.start(application));
         start("FollowListTools", () -> venista.app.ui.FollowListTools.start(application));
         start("EmojiImages", () -> venista.app.ui.EmojiImages.start(application));

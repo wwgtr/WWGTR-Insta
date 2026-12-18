@@ -32,7 +32,7 @@ Status: ✅ done · 🔨 in progress · ⏳ queued · ⚠️ needs device test �
 
 ## Screen recording
 - ⏳ Manifest flag allowAudioPlaybackCapture (patcher) — enables internal audio
-- ⏳ MediaProjection recorder + foreground service + floating button
+- ✅ MediaProjection recorder + foreground service + draggable floating button (mic audio, saves to Movies/Venista) ⚠️ device-test permission flow
 - ⏳ Internal audio + mic mix
 - ⏳ Quality options + save to gallery + RemoteConfig caps
 
