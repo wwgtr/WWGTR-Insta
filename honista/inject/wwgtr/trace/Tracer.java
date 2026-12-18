@@ -58,11 +58,7 @@ public final class Tracer {
             installCrashHandler();
             if (ctx instanceof Application) registerLifecycle((Application) ctx);
             event("APP", "tracer installed");
-            // write an immediate marker so we can tell the injection ran even before any exit/crash
-            saveCrash("honista_start_" + stamp() + ".txt",
-                    "Honista tracer installed\nTime: " + now()
-                    + "\nAndroid " + Build.VERSION.SDK_INT + "  " + Build.MANUFACTURER + " " + Build.MODEL
-                    + "\nIf you can read this, the injected Tracer is running.\n");
+            flush("start"); // create the session's activity file immediately, then keep updating it
         } catch (Throwable ignored) { }
     }
 
