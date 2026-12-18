@@ -25,8 +25,28 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p tools
-          curl -fL -o tools/baksmali.jar https://repo1.maven.org/maven2/com/android/tools/smali/smali-baksmali/3.0.9/smali-baksmali-3.0.9-fat.jar
-          curl -fL -o tools/smali.jar     https://repo1.maven.org/maven2/com/android/tools/smali/smali/3.0.9/smali-3.0.9-fat.jar
+          M=https://repo1.maven.org/maven2
+          get() { # $1=outfile  $2...=candidate urls
+            out="$1"; shift
+            for u in "$@"; do
+              echo "try $u"
+              if curl -fL --retry 3 -o "$out" "$u"; then
+                # a real jar is a zip (PK) and more than a few KB
+                if [ "$(stat -c%s "$out")" -gt 100000 ] && head -c2 "$out" | grep -q PK; then echo "ok $u"; return 0; fi
+              fi
+            done
+            echo "FAILED to fetch $out"; return 1
+          }
+          get tools/baksmali.jar \
+            "$M/com/android/tools/smali/smali-baksmali/3.0.5/smali-baksmali-3.0.5-fat.jar" \
+            "$M/com/android/tools/smali/smali-baksmali/3.0.3/smali-baksmali-3.0.3-fat.jar" \
+            "$M/org/smali/baksmali/2.5.2/baksmali-2.5.2.jar"
+          get tools/smali.jar \
+            "$M/com/android/tools/smali/smali/3.0.5/smali-3.0.5-fat.jar" \
+            "$M/com/android/tools/smali/smali/3.0.3/smali-3.0.3-fat.jar" \
+            "$M/org/smali/smali/2.5.2/smali-2.5.2.jar"
+          java -jar tools/baksmali.jar --version || true
+          java -jar tools/smali.jar --version || true
 
       - name: Reassemble Honista APK
         run: |
