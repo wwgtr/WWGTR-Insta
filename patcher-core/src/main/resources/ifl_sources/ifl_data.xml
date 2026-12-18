@@ -44,6 +44,7 @@
             <activity android:exported="false" android:name="venista.app.activity.admin.ifl_a_admin_action_updatebackup"/>
             <activity android:exported="false" android:name="venista.app.activity.admin.ifl_a_admin_action_approvepreview"/>
             <activity android:exported="false" android:name="venista.app.activity.admin.ifl_a_admin_pref_manager"/>
+            <activity android:excludeFromRecents="true" android:exported="false" android:name="venista.app.record.RecordRequestActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
         </vcategory>
         <vcategory name="styles">
             <style name="ifl_theme_dark" parent="@style/ifl_theme_light">
