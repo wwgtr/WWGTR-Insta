@@ -3,7 +3,7 @@
 Status: ✅ done · 🔨 in progress · ⏳ queued · ⚠️ needs device test · ❌ infeasible
 
 ## Systems
-- ✅ RemoteConfig (remote control: kill-switches, panic, messages, values, signatures, endpoints)
+- ✅ RemoteConfig (kill-switches, panic, messages, values, signatures, endpoints) + announcements wired
 - ✅ Network telemetry block (FeurStagram port, GPL)
 - ✅ Story/live JSON cache scaffolding (Archive v3 + MediaCapture + reel_cache_capture)
 - ✅ Performance: ChatLayer off-chat fast path
@@ -21,7 +21,7 @@ Status: ✅ done · 🔨 in progress · ⏳ queued · ⚠️ needs device test �
 - ⏳ Themes: accent color; true-black AMOLED; chat background + bubble color; auto-dark schedule
 - ⏳ Stories: bulk download; clean save (no stickers); hide seen ring + hide views; tap zones + progress bar
 - ⏳ Story fonts: Arabic story fonts; RTL; user fonts in composer
-- ⏳ Font store redesign: live-preview cards; categories + search; one-tap apply + state; before/after; cache
+- 🔨 Font store: search + category filter (done); live-preview cards + before/after + state later
 
 ## Message logs
 - ⏳ Deleted: keep media; who+when; in-thread ghost view + search; optional alert
@@ -36,12 +36,13 @@ Status: ✅ done · 🔨 in progress · ⏳ queued · ⚠️ needs device test �
 - ⏳ Quality options + save to gallery + RemoteConfig caps
 
 ## Translation & copy
+- ✅ Copy: selectable text + tappable tags/links (done); selective buttons later
 - 🔨 Copy: selective (@user/#tag/links/numbers); copy-all; media URL; toast
-- 🔨 Translate: target-language picker; cache; fallback engine; inline; batch; auto in DMs
+- ✅ Translate: cache + Lingva fallback + inline language picker (done); inline/batch/auto-DM later
 - ⏳ Unified long-press menu
 
 ## Profile
-- ⏳ Enrich account card (join date, type/category, verified, hidden counts)
+- ✅ Enrich account card: visit count, verified, business, category, private (done); join-date later
 - ⏳ HD profile pic + history; bulk download (posts/stories/highlights/reels)
 - ⏳ Follower-change tracking; surface visit count; mutuals
 - ⏳ Private notes/tags per account; open in-app
