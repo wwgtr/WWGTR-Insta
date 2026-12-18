@@ -30,7 +30,10 @@ import java.util.Locale;
 public final class Tracer {
 
     private static volatile boolean installed;
-    private static File dir;
+    private static Context appCtx;
+    private static File dir;                                   // fallback for API < 29
+    private static android.net.Uri activityUri;               // reused across saves this session
+    private static String activityName;
     private static final Object LOCK = new Object();
     private static final ArrayDeque<String> LOG = new ArrayDeque<>();   // ring buffer of events
     private static final int MAX = 4000;
@@ -46,7 +49,9 @@ public final class Tracer {
         installed = true;
         try {
             sessionStart = System.currentTimeMillis();
-            File base = ctx.getExternalFilesDir(null);
+            appCtx = ctx.getApplicationContext();
+            activityName = "honista_activity_" + stamp() + ".txt";
+            File base = ctx.getExternalFilesDir(null);          // API < 29 fallback target
             if (base == null) base = ctx.getFilesDir();
             dir = new File(base, "HonistaTrace");
             dir.mkdirs();
@@ -85,7 +90,7 @@ public final class Tracer {
             b.append("Android: ").append(Build.VERSION.RELEASE).append(" (SDK ").append(Build.VERSION.SDK_INT).append(")\n");
             b.append("Device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append("\n\n");
             b.append(sw);
-            write(new File(dir, "honista_crash_" + stamp() + ".txt"), b.toString());
+            saveCrash("honista_crash_" + stamp() + ".txt", b.toString());
         } catch (Throwable ignored) { }
     }
 
@@ -136,13 +141,60 @@ public final class Tracer {
             String content = b.toString();
             if (content.equals(last)) return; // nothing new since the last save
             last = content;
-            write(new File(dir, "honista_activity.txt"), content);          // rolling latest
+            saveActivity(content);
         } catch (Throwable ignored) { }
     }
 
-    private static void write(File f, String content) {
+    // ---- writing to the public Downloads folder (Download/HonistaTrace) ----
+
+    /** A brand-new crash file in Downloads each time. */
+    private static void saveCrash(String name, String content) {
+        if (android.os.Build.VERSION.SDK_INT >= 29 && appCtx != null) {
+            if (insertDownload(name, content) != null) return;
+        }
+        legacyWrite(name, content);
+    }
+
+    /** One activity file per session in Downloads, overwritten on each save. */
+    private static void saveActivity(String content) {
+        if (android.os.Build.VERSION.SDK_INT >= 29 && appCtx != null) {
+            try {
+                if (activityUri == null) {
+                    activityUri = insertDownload(activityName, content);
+                    if (activityUri != null) return;
+                } else {
+                    java.io.OutputStream os = appCtx.getContentResolver().openOutputStream(activityUri, "wt");
+                    if (os != null) { os.write(content.getBytes("UTF-8")); os.flush(); os.close(); return; }
+                }
+            } catch (Throwable ignored) { }
+        }
+        legacyWrite(activityName, content);
+    }
+
+    /** Insert a text file into MediaStore Downloads/HonistaTrace; returns its Uri or null. */
+    private static android.net.Uri insertDownload(String name, String content) {
+        try {
+            android.content.ContentResolver cr = appCtx.getContentResolver();
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name);
+            v.put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain");
+            v.put(android.provider.MediaStore.Downloads.RELATIVE_PATH,
+                    android.os.Environment.DIRECTORY_DOWNLOADS + "/HonistaTrace");
+            v.put(android.provider.MediaStore.Downloads.IS_PENDING, 1);
+            android.net.Uri uri = cr.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) return null;
+            java.io.OutputStream os = cr.openOutputStream(uri);
+            os.write(content.getBytes("UTF-8")); os.flush(); os.close();
+            v.clear(); v.put(android.provider.MediaStore.Downloads.IS_PENDING, 0);
+            cr.update(uri, v, null, null);
+            return uri;
+        } catch (Throwable t) { return null; }
+    }
+
+    /** Fallback for API < 29 (or if MediaStore fails): the app's external files dir. */
+    private static void legacyWrite(String name, String content) {
         FileWriter w = null;
-        try { w = new FileWriter(f, false); w.write(content); w.flush(); }
+        try { w = new FileWriter(new File(dir, name), false); w.write(content); w.flush(); }
         catch (Throwable ignored) { }
         finally { if (w != null) try { w.close(); } catch (Throwable ignored) { } }
     }
