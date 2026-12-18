@@ -29,7 +29,8 @@ import java.util.Locale;
  */
 public final class Tracer {
 
-    private static volatile boolean installed;
+    private static volatile boolean crashReady;   // crash handler installed (earliest)
+    private static volatile boolean installed;     // full install (lifecycle + activity file)
     private static Context appCtx;
     private static File dir;                                   // fallback for API < 29
     private static android.net.Uri activityUri;               // reused across saves this session
@@ -43,22 +44,40 @@ public final class Tracer {
 
     private Tracer() {}
 
-    /** Call once from Application.onCreate (context = the Application). */
-    public static void install(Context ctx) {
-        if (installed || ctx == null) return;
-        installed = true;
+    /**
+     * Earliest entry (from App.attachBaseContext): install the crash handler before any app init, so
+     * a crash during startup is captured. Does not touch MediaStore (content providers may not be
+     * ready yet) — just sets up paths and the handler.
+     */
+    public static void earlyInstall(Context ctx) {
+        if (crashReady || ctx == null) return;
+        crashReady = true;
         try {
             sessionStart = System.currentTimeMillis();
-            appCtx = ctx.getApplicationContext();
-            activityName = "honista_activity_" + stamp() + ".txt";
-            File base = ctx.getExternalFilesDir(null);          // API < 29 fallback target
-            if (base == null) base = ctx.getFilesDir();
-            dir = new File(base, "HonistaTrace");
-            dir.mkdirs();
+            if (appCtx == null) appCtx = ctx.getApplicationContext() != null ? ctx.getApplicationContext() : ctx;
+            if (activityName == null) activityName = "honista_activity_" + stamp() + ".txt";
+            if (dir == null) {
+                File base = ctx.getExternalFilesDir(null);
+                if (base == null) base = ctx.getFilesDir();
+                dir = new File(base, "HonistaTrace");
+                dir.mkdirs();
+            }
             installCrashHandler();
+            event("APP", "crash handler armed (attachBaseContext)");
+        } catch (Throwable ignored) { }
+    }
+
+    /** Full install (from App.onCreate): crash handler (if not already) + lifecycle + activity file. */
+    public static void install(Context ctx) {
+        if (ctx == null) return;
+        earlyInstall(ctx);          // make sure the crash handler is armed
+        if (installed) return;
+        installed = true;
+        try {
+            if (appCtx == null) appCtx = ctx.getApplicationContext();
             if (ctx instanceof Application) registerLifecycle((Application) ctx);
-            event("APP", "tracer installed");
-            flush("start"); // create the session's activity file immediately, then keep updating it
+            event("APP", "tracer installed (onCreate)");
+            flush("start"); // create the session's activity file now, then keep updating it
         } catch (Throwable ignored) { }
     }
 
@@ -79,10 +98,16 @@ public final class Tracer {
 
     private static void writeCrash(Thread thread, Throwable err) {
         try {
+            // walk to the deepest cause — that is usually the exact reason
+            Throwable root = err;
+            int guard = 0;
+            while (root.getCause() != null && root.getCause() != root && guard++ < 20) root = root.getCause();
+
             StringWriter sw = new StringWriter();
             PrintWriter pw = new PrintWriter(sw);
-            err.printStackTrace(pw);
+            err.printStackTrace(pw);   // includes the full "Caused by" chain
             pw.flush();
+
             StringBuilder b = new StringBuilder();
             b.append("Honista crash report\n");
             b.append("Time: ").append(now()).append('\n');
@@ -90,6 +115,14 @@ public final class Tracer {
             b.append("Package: cc.honista.app\n");
             b.append("Android: ").append(Build.VERSION.RELEASE).append(" (SDK ").append(Build.VERSION.SDK_INT).append(")\n");
             b.append("Device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append("\n\n");
+            b.append("=== EXACT CAUSE ===\n");
+            b.append("Thrown : ").append(err.getClass().getName()).append(": ").append(String.valueOf(err.getMessage())).append('\n');
+            b.append("Root   : ").append(root.getClass().getName()).append(": ").append(String.valueOf(root.getMessage())).append('\n');
+            StackTraceElement[] rst = root.getStackTrace();
+            if (rst != null && rst.length > 0) b.append("At     : ").append(rst[0].toString()).append('\n');
+            String blame = firstFrame(err, "honista", "instagram", "wwgtr");
+            if (blame != null) b.append("In app : ").append(blame).append('\n');
+            b.append("\n=== FULL STACK ===\n");
             b.append(sw);
             saveCrash("honista_crash_" + stamp() + ".txt", b.toString());
         } catch (Throwable ignored) { }
@@ -149,12 +182,32 @@ public final class Tracer {
 
     // ---- writing to the public Downloads folder (Download/HonistaTrace) ----
 
-    /** A brand-new crash file in Downloads each time. */
+    /**
+     * Write a crash file to BOTH the app's external files dir (always works, even during an early
+     * startup crash before MediaStore is ready) and the public Downloads folder (best effort, so
+     * it's easy to find). A launch crash is thus never lost.
+     */
     private static void saveCrash(String name, String content) {
-        if (android.os.Build.VERSION.SDK_INT >= 29 && appCtx != null) {
-            if (insertDownload(name, content) != null) return;
-        }
         legacyWrite(name, content);
+        if (android.os.Build.VERSION.SDK_INT >= 29 && appCtx != null) {
+            try { insertDownload(name, content); } catch (Throwable ignored) { }
+        }
+    }
+
+    /** First stack frame (across the cause chain) whose class contains one of the needles. */
+    private static String firstFrame(Throwable err, String... needles) {
+        try {
+            Throwable t = err; int guard = 0;
+            while (t != null && guard++ < 20) {
+                StackTraceElement[] st = t.getStackTrace();
+                if (st != null) for (StackTraceElement e : st) {
+                    String cn = e.getClassName().toLowerCase(Locale.US);
+                    for (String n : needles) if (cn.contains(n)) return e.toString();
+                }
+                t = t.getCause() == t ? null : t.getCause();
+            }
+        } catch (Throwable ignored) { }
+        return null;
     }
 
     /** One activity file per session in Downloads, overwritten on each save. */
