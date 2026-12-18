@@ -206,25 +206,28 @@ public final class MediaCapture {
         Application app = app();
         if (app == null) return;
 
-        // ReelResponseItem is a plain model object (not a Pando tree), with obfuscated fields. Find
-        // its User and Broadcast members by class, then read the handle from the User object.
-        Object userObj = findByClassHint(item, "user");
-        String owner = lower(usernameOf(userObj != null ? userObj : item));
+        // ReelResponseItem is a plain model object (not a Pando tree) with obfuscated fields. Its
+        // user dict is marked by the literal "XDTUserDict"; find that object, then read the @handle
+        // (not the pk, not the reel-type token) from it.
+        Object userDict = findDict(item, "XDTUserDict", 2);
+        String owner = usernameOf(userDict);
+        String pk = userDict != null ? pkOf(userDict) : null;
 
         Object b = findByClassHint(item, "broadcast");
         if (b == null) b = findByClassHint(item, "live");
         boolean live = b != null;
         if (live) {
-            Object bUser = findByClassHint(b, "user");
-            String bu = lower(usernameOf(bUser != null ? bUser : (userObj != null ? userObj : b)));
-            if (bu == null) bu = owner;
-            String bid = idOf(b);
-            Archive.get(app).putLive(bid != null ? bid : "reel|" + bu, bu, "active", 0, "{}");
+            Object bDict = findDict(b, "XDTUserDict", 2);
+            String bu = usernameOf(bDict);
+            String bpk = bDict != null ? pkOf(bDict) : pk;
+            String key = idOf(b);
+            if (key == null) key = bu != null ? "u:" + bu : "pk:" + bpk;
+            Archive.get(app).putLive(key, bu != null ? bu : (bpk != null ? "id:" + bpk : "?"), "active", 0, "{}");
             if (++lives <= 5 || lives % 10 == 0)
-                Trace.step("cache.live", "live @" + bu + " bid=" + bid);
+                Trace.step("cache.live", "live @" + (bu != null ? bu : "id:" + bpk) + " key=" + key);
         }
         if (++reels <= 5 || reels % 25 == 0)
-            Trace.step("cache.reel", "reel #" + reels + " @" + owner + (live ? " LIVE" : ""));
+            Trace.step("cache.reel", "reel #" + reels + " " + (owner != null ? "@" + owner : "id:" + pk) + (live ? " LIVE" : ""));
     }
 
     // ---- reflection helpers for Instagram's obfuscated model objects ----
@@ -262,16 +265,56 @@ public final class MediaCapture {
         return null;
     }
 
-    /** The @handle on a User-like model: its first String field that looks like a username. */
-    private static String usernameOf(Object user) {
-        if (user == null) return null;
-        // a username has no spaces, is lowercase-ish, and is not a URL — this separates it from
-        // full_name, profile-pic URLs and ids on the same object.
-        for (java.lang.reflect.Field f : allFields(user.getClass())) {
-            Object v = readField(f, user);
+    /**
+     * Find, up to {@code depth} levels down, the object whose string fields contain {@code marker}
+     * (e.g. "XDTUserDict") — that marks Instagram's user dict even under obfuscation.
+     */
+    private static Object findDict(Object o, String marker, int depth) {
+        if (o == null || depth < 0) return null;
+        for (java.lang.reflect.Field f : allFields(o.getClass())) {
+            Object v = readField(f, o);
+            if (v == null || v instanceof Number || v instanceof Boolean) continue;
+            if (v instanceof String) { if (marker.equals(v)) return o; continue; }
+            if (v instanceof java.util.Collection || v.getClass().isArray()) continue;
+            if (hasMarker(v, marker)) return v;
+            Object deep = findDict(v, marker, depth - 1);
+            if (deep != null) return deep;
+        }
+        return null;
+    }
+
+    private static boolean hasMarker(Object o, String marker) {
+        for (java.lang.reflect.Field f : allFields(o.getClass())) {
+            Object v = readField(f, o);
+            if (v instanceof String && marker.equals(v)) return true;
+        }
+        return false;
+    }
+
+    /** The @handle on a user dict: a string with letters that is not the pk or a type/dict token. */
+    private static String usernameOf(Object dict) {
+        if (dict == null) return null;
+        for (java.lang.reflect.Field f : allFields(dict.getClass())) {
+            Object v = readField(f, dict);
             if (!(v instanceof String)) continue;
             String s = ((String) v).trim();
-            if (HANDLE.matcher(s).matches() && !s.contains("http") && !s.endsWith(".jpg") && !s.endsWith(".com")) return s;
+            if (!HANDLE.matcher(s).matches()) continue;
+            if (!s.matches(".*[a-z].*")) continue;          // must contain a letter (excludes pks)
+            if (s.startsWith("xdt") || s.startsWith("XDT")) continue; // type markers
+            if (s.endsWith("_reel") || s.equals("user_reel")) continue; // reel-type tokens
+            if (s.contains("http") || s.endsWith(".jpg") || s.endsWith(".com")) continue;
+            return lower(s);
+        }
+        return null;
+    }
+
+    /** The numeric pk on a user dict (all-digit string or a large long). */
+    private static String pkOf(Object dict) {
+        if (dict == null) return null;
+        for (java.lang.reflect.Field f : allFields(dict.getClass())) {
+            Object v = readField(f, dict);
+            if (v instanceof String && ((String) v).matches("\\d{4,}")) return (String) v;
+            if (v instanceof Long && (Long) v > 1000L) return String.valueOf(v);
         }
         return null;
     }
