@@ -161,12 +161,33 @@ public final class MediaCapture {
                 if (ch != null) Trace.step("reel.shape", "#" + reelDiag + " child[" + k + "]=" + ch.getClass().getSimpleName()
                         + " username=" + treeStr(ch, "username"));
             }
-            // also list declared fields, in case it is a plain model object (not a Pando tree)
+            // it is a plain model object (ReelResponseItem): recurse one level into each object
+            // field and print its class + any short string values, so the user/broadcast field and
+            // the username field are revealed exactly.
             if (!pStr && !pTree) {
-                StringBuilder fs = new StringBuilder();
-                java.lang.reflect.Field[] df = c.getDeclaredFields();
-                for (int i = 0; i < df.length && i < 20; i++) { if (fs.length() > 0) fs.append(','); fs.append(df[i].getName()); }
-                Trace.step("reel.shape", "#" + reelDiag + " fields: " + fs);
+                for (java.lang.reflect.Field fld : allFields(c)) {
+                    Object v = readField(fld, item);
+                    if (v == null) continue;
+                    String fn = fld.getName();
+                    if (v instanceof String) {
+                        String s = (String) v;
+                        if (s.length() <= 40) Trace.step("reel.shape", "#" + reelDiag + " " + fn + "(str)=" + s);
+                    } else if (!(v instanceof Number) && !(v instanceof Boolean)) {
+                        String cn = v.getClass().getSimpleName();
+                        StringBuilder strs = new StringBuilder();
+                        int n = 0;
+                        for (java.lang.reflect.Field sf : allFields(v.getClass())) {
+                            if (n >= 8) break;
+                            Object sv = readField(sf, v);
+                            if (sv instanceof String && ((String) sv).length() <= 40 && !((String) sv).isEmpty()) {
+                                if (strs.length() > 0) strs.append(", ");
+                                strs.append(sf.getName()).append('=').append(sv);
+                                n++;
+                            }
+                        }
+                        Trace.step("reel.shape", "#" + reelDiag + " " + fn + " : " + cn + " { " + strs + " }");
+                    }
+                }
             }
         } catch (Throwable t) {
             Trace.step("reel.shape", "#" + reelDiag + " probe failed: " + t);
@@ -182,29 +203,88 @@ public final class MediaCapture {
         if (item == null) return;
         if (SEEN.put(item, Boolean.TRUE) != null) return; // same reel reached via another hook/frame
         probeReel(item);
-        // Pando trees don't serialize to useful JSON, so read fields via the same getters the
-        // working mention code uses: a reel carries a "user" sub-tree and, when live, a "broadcast".
-        Object userTree = treeChild(item, "user");
-        if (userTree == null) userTree = treeChild(item, "owner");
-        String owner = userTree != null ? lower(treeStr(userTree, "username")) : lower(treeStr(item, "username"));
-
         Application app = app();
         if (app == null) return;
 
-        Object b = treeChild(item, "broadcast");
+        // ReelResponseItem is a plain model object (not a Pando tree), with obfuscated fields. Find
+        // its User and Broadcast members by class, then read the handle from the User object.
+        Object userObj = findByClassHint(item, "user");
+        String owner = lower(usernameOf(userObj != null ? userObj : item));
+
+        Object b = findByClassHint(item, "broadcast");
+        if (b == null) b = findByClassHint(item, "live");
         boolean live = b != null;
         if (live) {
-            String bid = treeStr(b, "id");
-            if (bid == null) bid = treeStr(b, "broadcast_id");
-            String status = treeStr(b, "broadcast_status");
-            Object bUserTree = treeChild(b, "user");
-            String bUser = bUserTree != null ? lower(treeStr(bUserTree, "username")) : owner;
-            Archive.get(app).putLive(bid != null ? bid : "reel|" + bUser, bUser, status != null ? status : "active", 0, "{}");
+            Object bUser = findByClassHint(b, "user");
+            String bu = lower(usernameOf(bUser != null ? bUser : (userObj != null ? userObj : b)));
+            if (bu == null) bu = owner;
+            String bid = idOf(b);
+            Archive.get(app).putLive(bid != null ? bid : "reel|" + bu, bu, "active", 0, "{}");
             if (++lives <= 5 || lives % 10 == 0)
-                Trace.step("cache.live", "live @" + bUser + " bid=" + bid + " status=" + status);
+                Trace.step("cache.live", "live @" + bu + " bid=" + bid);
         }
         if (++reels <= 5 || reels % 25 == 0)
             Trace.step("cache.reel", "reel #" + reels + " @" + owner + (live ? " LIVE" : ""));
+    }
+
+    // ---- reflection helpers for Instagram's obfuscated model objects ----
+
+    private static final java.util.regex.Pattern HANDLE = java.util.regex.Pattern.compile("^[a-z0-9._]{2,30}$");
+
+    /** Every declared field up the class hierarchy, made accessible. */
+    private static java.util.List<java.lang.reflect.Field> allFields(Class<?> c) {
+        java.util.ArrayList<java.lang.reflect.Field> out = new java.util.ArrayList<>();
+        for (Class<?> k = c; k != null && k != Object.class; k = k.getSuperclass()) {
+            try {
+                for (java.lang.reflect.Field f : k.getDeclaredFields()) {
+                    if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                    try { f.setAccessible(true); } catch (Throwable ignored) { }
+                    out.add(f);
+                }
+            } catch (Throwable ignored) { }
+        }
+        return out;
+    }
+
+    private static Object readField(java.lang.reflect.Field f, Object o) {
+        try { return f.get(o); } catch (Throwable t) { return null; }
+    }
+
+    /** First non-null field value whose class name contains the hint (e.g. "user", "broadcast"). */
+    private static Object findByClassHint(Object o, String hint) {
+        if (o == null) return null;
+        for (java.lang.reflect.Field f : allFields(o.getClass())) {
+            Object v = readField(f, o);
+            if (v == null || v instanceof String || v instanceof Number || v instanceof Boolean) continue;
+            String cn = v.getClass().getName().toLowerCase(Locale.US);
+            if (cn.contains(hint) && (cn.contains("instagram") || cn.contains("user") || cn.contains("broadcast"))) return v;
+        }
+        return null;
+    }
+
+    /** The @handle on a User-like model: its first String field that looks like a username. */
+    private static String usernameOf(Object user) {
+        if (user == null) return null;
+        // a username has no spaces, is lowercase-ish, and is not a URL — this separates it from
+        // full_name, profile-pic URLs and ids on the same object.
+        for (java.lang.reflect.Field f : allFields(user.getClass())) {
+            Object v = readField(f, user);
+            if (!(v instanceof String)) continue;
+            String s = ((String) v).trim();
+            if (HANDLE.matcher(s).matches() && !s.contains("http") && !s.endsWith(".jpg") && !s.endsWith(".com")) return s;
+        }
+        return null;
+    }
+
+    /** A broadcast id from a Broadcast-like model: a long/String field that is all digits. */
+    private static String idOf(Object b) {
+        if (b == null) return null;
+        for (java.lang.reflect.Field f : allFields(b.getClass())) {
+            Object v = readField(f, b);
+            if (v instanceof Long && (Long) v > 1000000L) return String.valueOf(v);
+            if (v instanceof String && ((String) v).matches("\\d{6,}")) return (String) v;
+        }
+        return null;
     }
 
     private static String lower(String s) { return s == null ? null : s.toLowerCase(Locale.ROOT); }
