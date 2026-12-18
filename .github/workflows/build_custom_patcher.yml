@@ -19,6 +19,10 @@ on:
         description: "Name for the cached Instagram APK (change it to cache a different version)"
         required: false
         default: "459.1.0.56.68-arm64"
+      theme:
+        description: "Dark theme palette: amoled | carbon | midnight | forest | plum | ocean | mocha | wine"
+        required: false
+        default: "amoled"
       patches:
         description: "Patch shortnames to run, in order, separated by spaces"
         required: false
@@ -194,6 +198,7 @@ jobs:
         working-directory: .output
         env:
           PATCHES: ${{ inputs.patches }}
+          VENISTA_THEME: ${{ inputs.theme }}
         run: |
           set -euo pipefail
           patcher=$(ls ifl-patcher-*.jar | grep -v 'ifl-patcher-core' | head -n 1)

@@ -21,19 +21,55 @@ import javax.xml.transform.TransformerFactory
 import javax.xml.transform.dom.DOMSource
 import javax.xml.transform.stream.StreamResult
 
+/**
+ * Recolours Instagram's dark-theme surfaces to one of several curated palettes. The palette is
+ * chosen by the VENISTA_THEME environment variable at build time (default "amoled" = pure black,
+ * i.e. the original behaviour). Each palette is a background colour plus a slightly lighter
+ * surface colour, so cards and sheets keep a touch of depth instead of going flat.
+ *
+ * It only rewrites colour values that the AMOLED patch already proved safe to rewrite (the dark
+ * primary/secondary/elevated backgrounds and the two Prism base-colour fields); it never touches
+ * the accent colour or any image, so there is no risk of an unreadable UI.
+ */
 @PInfos.PatchInfo(
-    name = "AMOLED Theme",
+    name = "Theme",
     shortname = "amoled_theme",
-    desc = "Forces Instagram dark theme surfaces to pure black (AMOLED).",
+    desc = "Recolours Instagram dark surfaces to a chosen palette (VENISTA_THEME; default AMOLED black).",
     isSingle = true
 )
 class AmoledThemePatch : InstafelPatch() {
+
+    // name -> (background rrggbb, surface rrggbb). All dark, all my own palettes.
+    private val palettes = linkedMapOf(
+        "amoled"   to Pair("000000", "000000"), // pure black (default, original behaviour)
+        "carbon"   to Pair("0d0d0f", "17171a"), // neutral near-black with soft grey cards
+        "midnight" to Pair("0a0e1a", "121829"), // deep navy blue
+        "forest"   to Pair("0a140e", "12241a"), // dark pine green
+        "plum"     to Pair("130a18", "211130"), // dark violet / plum
+        "ocean"    to Pair("06121a", "0e2230"), // dark teal
+        "mocha"    to Pair("140d0a", "241812"), // warm dark brown
+        "wine"     to Pair("160a0e", "2a121a")  // dark burgundy
+    )
+
+    private fun chosen(): Triple<String, String, String> {
+        val key = (System.getenv("VENISTA_THEME") ?: "amoled").trim().lowercase()
+        val p = palettes[key] ?: palettes["amoled"]!!
+        if (palettes[key] == null) Log.info("VENISTA_THEME '$key' unknown; falling back to amoled")
+        Log.info("Theme: $key  bg=#${p.first}  surface=#${p.second}")
+        return Triple(if (palettes[key] == null) "amoled" else key, p.first, p.second)
+    }
+
+    // "@color/bds_black" keeps builds byte-identical for pure black; otherwise a literal hex.
+    private fun xml(hex: String) = if (hex == "000000") "@color/bds_black" else "#FF${hex.uppercase()}"
+    private fun smali(hex: String) = "0xff${hex.lowercase()}L"
 
     override fun initializeTasks() = mutableListOf(
 
         @PInfos.TaskInfo("Patch night mode colors")
         object : InstafelTask() {
             override fun execute() {
+                val (_, _, surface) = chosen()
+                val value = xml(surface)
                 val files = scanForColors("values-night")
 
                 if (files.isEmpty()) {
@@ -45,21 +81,23 @@ class AmoledThemePatch : InstafelPatch() {
                     val doc = loadXML(file)
                     val colors = doc.getElementsByTagName("color")
 
-                    setColor(colors, "igds_secondary_background", "@color/bds_black")
-                    setColor(colors, "igds_elevated_background", "@color/bds_black")
-                    setColor(colors, "igds_elevated_highlight_background", "@color/bds_black")
+                    setColor(colors, "igds_secondary_background", value)
+                    setColor(colors, "igds_elevated_background", value)
+                    setColor(colors, "igds_elevated_highlight_background", value)
 
                     saveXML(doc, file)
                     Log.info("Night patched: ${file.absolutePath}")
                 }
 
-                success("Night AMOLED applied")
+                success("Night theme applied")
             }
         },
 
         @PInfos.TaskInfo("Patch dark root backgrounds")
         object : InstafelTask() {
             override fun execute() {
+                val (_, bg, _) = chosen()
+                val value = xml(bg)
                 val files = scanForStyles()
 
                 if (files.isEmpty()) {
@@ -68,11 +106,11 @@ class AmoledThemePatch : InstafelPatch() {
                 }
 
                 val targets = listOf(
-                    Triple("EffectDarkMode", "backgroundDrawable", "@color/bds_black"),
-                    Triple("EffectDarkMode", "igds_color_primary_background", "@color/bds_black"),
-                    Triple("IgdsPrismSemanticColorsExperimentDark", "igds_color_primary_background", "@color/bds_black"),
-                    Triple("IgdsPrismGrayOverridesDark", "igds_color_primary_background", "@color/bds_black"),
-                    Triple("IgdsPrismGrayOverridesDark", "igds_color_clips_tab_bar_background", "@color/bds_black")
+                    Triple("EffectDarkMode", "backgroundDrawable", value),
+                    Triple("EffectDarkMode", "igds_color_primary_background", value),
+                    Triple("IgdsPrismSemanticColorsExperimentDark", "igds_color_primary_background", value),
+                    Triple("IgdsPrismGrayOverridesDark", "igds_color_primary_background", value),
+                    Triple("IgdsPrismGrayOverridesDark", "igds_color_clips_tab_bar_background", value)
                 )
 
                 var patched = 0
@@ -104,6 +142,8 @@ class AmoledThemePatch : InstafelPatch() {
         @PInfos.TaskInfo("Patch Prism Compose colors")
         object : InstafelTask() {
             override fun execute() {
+                val (_, bg, _) = chosen()
+                val longValue = smali(bg)
                 val projectDir = getProjectDir()
                 val targets = listOf(
                     "BasePrismColors.smali" to "BLACK",
@@ -117,7 +157,7 @@ class AmoledThemePatch : InstafelPatch() {
 
                     if (file == null) {
                         Log.info("$fileName not found")
-                    } else if (patchPrismField(file, fieldName)) {
+                    } else if (patchPrismField(file, fieldName, longValue)) {
                         patched++
                     } else {
                         Log.info("$fileName $fieldName not changed")
@@ -125,9 +165,9 @@ class AmoledThemePatch : InstafelPatch() {
                 }
 
                 if (patched > 0) {
-                    success("Prism AMOLED fields patched")
+                    success("Prism theme fields patched")
                 } else {
-                    Log.info("Prism AMOLED fields already patched or not found")
+                    Log.info("Prism theme fields already patched or not found")
                 }
             }
         }
@@ -239,7 +279,7 @@ class AmoledThemePatch : InstafelPatch() {
         return false
     }
 
-    private fun patchPrismField(file: File, fieldName: String): Boolean {
+    private fun patchPrismField(file: File, fieldName: String, longValue: String): Boolean {
         val lines = file.readLines().toMutableList()
         val fieldSuffix = "->$fieldName:J"
         var storeFound = false
@@ -257,15 +297,15 @@ class AmoledThemePatch : InstafelPatch() {
                     if (register.isEmpty()) break
 
                     val oldValue = previous.substringAfter(',', "").trim()
-                    if (oldValue == "0xff000000L") {
-                        Log.info("$fieldName is already pure black")
+                    if (oldValue.equals(longValue, ignoreCase = true)) {
+                        Log.info("$fieldName is already $longValue")
                         return false
                     }
 
                     val indent = lines[j].takeWhile { it == ' ' || it == '\t' }
-                    lines[j] = "${indent}const-wide $register, 0xff000000L"
+                    lines[j] = "${indent}const-wide $register, $longValue"
                     file.writeText(lines.joinToString("\n", postfix = "\n"))
-                    Log.info("Patched $fieldName: $oldValue -> 0xff000000L")
+                    Log.info("Patched $fieldName: $oldValue -> $longValue")
                     return true
                 }
 

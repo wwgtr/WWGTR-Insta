@@ -19,7 +19,7 @@ Status: ✅ done · 🔨 in progress · ⏳ queued · ⚠️ needs device test �
 ## Appearance
 - ⏳ Font: per-area fonts (ui/chat/usernames); Arabic+emoji fallback chain; live preview + weight/size
 - ⏳ Emoji: style picker (Apple/Samsung/Twitter/Google); combined Arabic+emoji; restore stock
-- ⏳ Themes: accent color; true-black AMOLED; chat background + bubble color; auto-dark schedule
+- ✅ Themes: 8 dark palettes (amoled/carbon/midnight/forest/plum/ocean/mocha/wine) via VENISTA_THEME build input; bg+surface depth ⚠️ accent + in-app live switch later
 - ⏳ Stories: bulk download; clean save (no stickers); hide seen ring + hide views; tap zones + progress bar
 - ⏳ Story fonts: Arabic story fonts; RTL; user fonts in composer
 - 🔨 Font store: search + category filter (done); live-preview cards + before/after + state later
