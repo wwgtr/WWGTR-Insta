@@ -255,10 +255,14 @@ public final class MediaCapture {
                 continue;
             }
             if (v.getClass().isArray()) continue;
-            String h = usernameOf(v), p = pkOf(v);
-            if (h != null && p != null) {
-                Archive.get(app).putUser(p, h);
-                if (++learned <= 5 || learned % 25 == 0) Trace.step("user.learn", "pk " + p + " -> @" + h + " (total " + Archive.get(app).userCount() + ")");
+            // Only trust a real user dict (marked "XDTUserDict"); audience/type objects also carry a
+            // digit + a lowercase word and would otherwise be learned as @everyone / @story etc.
+            if (hasMarker(v, "XDTUserDict")) {
+                String h = usernameOf(v), p = pkOf(v);
+                if (h != null && p != null) {
+                    Archive.get(app).putUser(p, h);
+                    if (++learned <= 5 || learned % 25 == 0) Trace.step("user.learn", "pk " + p + " -> @" + h + " (total " + Archive.get(app).userCount() + ")");
+                }
             }
             harvestUsers(v, depth - 1, app);
         }
@@ -267,6 +271,11 @@ public final class MediaCapture {
     // ---- reflection helpers for Instagram's obfuscated model objects ----
 
     private static final java.util.regex.Pattern HANDLE = java.util.regex.Pattern.compile("^[a-z0-9._]{2,30}$");
+    // audience/type/section tokens that look like handles but are not usernames
+    private static final java.util.Set<String> NOT_A_HANDLE = new java.util.HashSet<>(java.util.Arrays.asList(
+            "everyone", "story", "stories", "close_friends", "closefriends", "all", "public", "private",
+            "suggested", "user_reel", "highlight", "highlights", "reel", "reels", "memories", "archive",
+            "live", "following", "followers", "favorites", "none", "default", "unknown"));
 
     /** Every declared field up the class hierarchy, made accessible. */
     private static java.util.List<java.lang.reflect.Field> allFields(Class<?> c) {
@@ -335,7 +344,8 @@ public final class MediaCapture {
             if (!HANDLE.matcher(s).matches()) continue;
             if (!s.matches(".*[a-z].*")) continue;          // must contain a letter (excludes pks)
             if (s.startsWith("xdt") || s.startsWith("XDT")) continue; // type markers
-            if (s.endsWith("_reel") || s.equals("user_reel")) continue; // reel-type tokens
+            if (s.endsWith("_reel") || s.endsWith("_dict")) continue; // reel/dict-type tokens
+            if (NOT_A_HANDLE.contains(s.toLowerCase(Locale.US))) continue; // audience/section tokens
             if (s.contains("http") || s.endsWith(".jpg") || s.endsWith(".com")) continue;
             return lower(s);
         }
