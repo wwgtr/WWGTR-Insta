@@ -58,6 +58,11 @@ public final class Tracer {
             installCrashHandler();
             if (ctx instanceof Application) registerLifecycle((Application) ctx);
             event("APP", "tracer installed");
+            // write an immediate marker so we can tell the injection ran even before any exit/crash
+            saveCrash("honista_start_" + stamp() + ".txt",
+                    "Honista tracer installed\nTime: " + now()
+                    + "\nAndroid " + Build.VERSION.SDK_INT + "  " + Build.MANUFACTURER + " " + Build.MODEL
+                    + "\nIf you can read this, the injected Tracer is running.\n");
         } catch (Throwable ignored) { }
     }
 
@@ -100,11 +105,12 @@ public final class Tracer {
         app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
             @Override public void onActivityCreated(Activity a, Bundle s) { event("ACT", "created " + name(a)); }
             @Override public void onActivityStarted(Activity a) { started++; }
-            @Override public void onActivityResumed(Activity a) { event("ACT", "resumed " + name(a)); }
-            @Override public void onActivityPaused(Activity a) { }
+            @Override public void onActivityResumed(Activity a) { event("ACT", "resumed " + name(a)); flush("resume"); }
+            @Override public void onActivityPaused(Activity a) { event("ACT", "paused " + name(a)); flush("pause"); }
             @Override public void onActivityStopped(Activity a) {
                 event("ACT", "stopped " + name(a));
-                if (--started <= 0) { started = 0; flush("session"); } // all activities gone = exited → auto-save
+                if (--started <= 0) started = 0;
+                flush("stop"); // save on every screen change, and on exit
             }
             @Override public void onActivitySaveInstanceState(Activity a, Bundle b) { }
             @Override public void onActivityDestroyed(Activity a) { }
@@ -179,7 +185,7 @@ public final class Tracer {
             v.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name);
             v.put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain");
             v.put(android.provider.MediaStore.Downloads.RELATIVE_PATH,
-                    android.os.Environment.DIRECTORY_DOWNLOADS + "/HonistaTrace");
+                    android.os.Environment.DIRECTORY_DOWNLOADS);
             v.put(android.provider.MediaStore.Downloads.IS_PENDING, 1);
             android.net.Uri uri = cr.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
             if (uri == null) return null;

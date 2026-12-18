@@ -67,6 +67,17 @@ jobs:
           echo "appending classes${next}.dex"
           zip -j honista_mod.apk "classes${next}.dex"
 
+      - name: Verify injection landed
+        run: |
+          set -euo pipefail
+          mkdir -p vchk && cd vchk && unzip -oq ../honista_mod.apk 'classes*.dex'
+          hits=$(grep -lac "wwgtr/trace/Tracer" classes*.dex | wc -l || true)
+          echo "dex files referencing wwgtr/trace/Tracer: $hits"
+          grep -la "wwgtr/trace/Tracer" classes*.dex || true
+          # need the defining dex AND the App dex that calls it (>=2); <2 means the App hook was lost
+          if [ "$hits" -lt 2 ]; then echo "INJECTION NOT PRESENT IN APP DEX"; exit 1; fi
+          cd ..
+
       - name: Align and sign
         run: |
           set -euo pipefail
