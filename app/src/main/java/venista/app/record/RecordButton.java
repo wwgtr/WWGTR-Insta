@@ -56,6 +56,15 @@ public final class RecordButton {
                         Recorder.toggle(a);
                         v.postDelayed(() -> icon.setRecording(Recorder.isActive()), 400);
                     });
+                    b.setOnLongClickListener(v -> {
+                        if (Recorder.isActive()) return true; // don't change mic mid-recording
+                        boolean on = !Recorder.micEnabled();
+                        Recorder.setMic(on);
+                        icon.setMuted(!on);
+                        android.widget.Toast.makeText(a, on ? "المايك مفعّل" : "تسجيل صامت (بدون مايك)", android.widget.Toast.LENGTH_SHORT).show();
+                        return true;
+                    });
+                    icon.setMuted(!Recorder.micEnabled());
                     attachDrag(b, d);
                     decor.addView(b, lp);
                     decor.setTag(0x7f0f1f0b, b);
@@ -98,15 +107,22 @@ public final class RecordButton {
     static final class Dot extends Drawable {
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint slash = new Paint(Paint.ANTI_ALIAS_FLAG);
         private boolean recording;
+        private boolean muted;
 
         Dot() {
             fill.setColor(0xFFF11E3A);
             ring.setStyle(Paint.Style.STROKE);
             ring.setColor(0xFFFFFFFF);
+            slash.setStyle(Paint.Style.STROKE);
+            slash.setColor(0xFFFFFFFF);
+            slash.setStrokeCap(Paint.Cap.ROUND);
         }
 
         void setRecording(boolean r) { recording = r; invalidateSelf(); }
+
+        void setMuted(boolean m) { muted = m; invalidateSelf(); }
 
         @Override public void draw(Canvas c) {
             Rect b = getBounds();
@@ -124,6 +140,11 @@ public final class RecordButton {
                 c.drawRoundRect(cx - h, cy - h, cx + h, cy + h, s * 0.06f, s * 0.06f, fill);
             } else {
                 c.drawCircle(cx, cy, s * 0.26f, fill);
+            }
+            if (muted) { // a small white slash to signal mic-off (silent recording)
+                slash.setStrokeWidth(s * 0.08f);
+                float q = s * 0.3f;
+                c.drawLine(cx - q, cy - q, cx + q, cy + q, slash);
             }
         }
 

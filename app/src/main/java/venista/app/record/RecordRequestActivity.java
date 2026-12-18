@@ -22,7 +22,7 @@ public final class RecordRequestActivity extends Activity {
     @Override protected void onCreate(Bundle s) {
         super.onCreate(s);
         try {
-            if (Build.VERSION.SDK_INT >= 23
+            if (Recorder.micEnabled() && Build.VERSION.SDK_INT >= 23
                     && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, REQ_AUDIO);
             } else {

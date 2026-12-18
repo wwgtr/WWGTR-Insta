@@ -94,7 +94,7 @@ public final class RecorderService extends Service {
             outFile = new File(getCacheDir(), "venista_rec_" + System.currentTimeMillis() + ".mp4");
 
             recorder = Build.VERSION.SDK_INT >= 31 ? new MediaRecorder(this) : new MediaRecorder();
-            boolean mic = hasMicPermission();
+            boolean mic = Recorder.micEnabled() && hasMicPermission();
             if (mic) recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
             recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE);
             recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);

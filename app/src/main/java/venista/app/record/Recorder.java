@@ -7,12 +7,18 @@ import android.content.Intent;
 public final class Recorder {
 
     private static volatile boolean active;
+    private static volatile boolean mic = true;
 
     private Recorder() {}
 
     public static boolean isActive() { return active; }
 
     static void setActive(boolean a) { active = a; }
+
+    /** Whether the microphone is mixed into the recording (toggled by long-press). */
+    public static boolean micEnabled() { return mic; }
+
+    public static void setMic(boolean m) { mic = m; }
 
     public static void toggle(Activity a) {
         try {
