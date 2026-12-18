@@ -19,6 +19,7 @@ import java.util.List;
 import venista.app.diag.Diag;
 import venista.app.features.Features;
 import venista.app.features.LocalBadge;
+import venista.app.features.MediaCapture;
 import venista.app.trace.Trace;
 
 /**
@@ -165,21 +166,49 @@ public final class BadgePainter {
             if (c == null || c.length() == 0 || c.length() > 30) return;
             String name = c.toString().trim();
             Drawable[] cur = tv.getCompoundDrawablesRelative();
-            boolean has = cur[2] instanceof VerifiedMark.Badge;
-            boolean want = LocalBadge.shows(name);
-            if (want && !has) {
-                VerifiedMark.Badge b = new VerifiedMark.Badge();
-                int size = Math.round(tv.getTextSize() * 0.72f);
-                b.setBounds(0, 0, size, size);
-                tv.setTag(0x7f0f1f09, cur[2]);
-                tv.setCompoundDrawablesRelative(cur[0], cur[1], b, cur[3]);
-                tv.setCompoundDrawablePadding(Math.round(4 * a.getResources().getDisplayMetrics().density));
-                hideOwn(tv);
-                if (noted.add("t:" + name)) Trace.step("badge.paint", "badge drawn after @" + name + " (text view)");
-            } else if (!want && has) {
+            boolean hasV = cur[2] instanceof VerifiedMark.Badge;   // verified badge sits AFTER the name (end)
+            boolean hasL = cur[0] instanceof LiveMark.Dot;         // live dot sits BEFORE the name (start)
+            boolean wantV = LocalBadge.shows(name);
+            boolean wantL = MediaCapture.isLiveCached(name);
+            if (hasV == wantV && hasL == wantL) {                  // nothing to change this frame
+                if (wantV) hideOwn(tv);
+                return;
+            }
+            // end slot (verified): keep ours, restore Instagram's, or leave untouched
+            Drawable end;
+            if (wantV) {
+                if (hasV) end = cur[2];
+                else {
+                    VerifiedMark.Badge b = new VerifiedMark.Badge();
+                    int size = Math.round(tv.getTextSize() * 0.72f);
+                    b.setBounds(0, 0, size, size);
+                    tv.setTag(0x7f0f1f09, cur[2]);                 // remember Instagram's own end drawable
+                    end = b;
+                }
+            } else if (hasV) {
                 Object old = tv.getTag(0x7f0f1f09);
-                tv.setCompoundDrawablesRelative(cur[0], cur[1], old instanceof Drawable ? (Drawable) old : null, cur[3]);
-            } else if (want) hideOwn(tv);
+                end = old instanceof Drawable ? (Drawable) old : null;
+            } else end = cur[2];
+            // start slot (live): same save/restore, so a real start icon comes back when the live ends
+            Drawable start;
+            if (wantL) {
+                if (hasL) start = cur[0];
+                else {
+                    LiveMark.Dot d = new LiveMark.Dot();
+                    int size = Math.round(tv.getTextSize() * 0.7f);
+                    d.setBounds(0, 0, size, size);
+                    tv.setTag(0x7f0f1f0a, cur[0]);                 // remember Instagram's own start drawable
+                    start = d;
+                }
+            } else if (hasL) {
+                Object old = tv.getTag(0x7f0f1f0a);
+                start = old instanceof Drawable ? (Drawable) old : null;
+            } else start = cur[0];
+            tv.setCompoundDrawablesRelative(start, cur[1], end, cur[3]);
+            tv.setCompoundDrawablePadding(Math.round(4 * a.getResources().getDisplayMetrics().density));
+            if (wantV) hideOwn(tv);
+            if (wantV && !hasV && noted.add("t:" + name)) Trace.step("badge.paint", "badge drawn after @" + name + " (text view)");
+            if (wantL && !hasL && noted.add("l:" + name)) Trace.step("badge.paint", "live dot drawn before @" + name + " (text view)");
         }
 
         /** Instagram's own badge picture beside the name, if it drew one. */

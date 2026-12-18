@@ -205,6 +205,43 @@ public final class MediaCapture {
         return app == null ? Collections.emptySet() : Archive.get(app).liveUsernames();
     }
 
+    // In-memory snapshot of who's live, so the badge painter (hot path, every frame)
+    // never touches the DB. Refreshed on a background thread at most every few seconds.
+    private static volatile Set<String> liveCache = Collections.emptySet();
+    private static volatile long liveCacheAt;
+    private static volatile boolean liveRefreshing;
+
+    /** O(1), UI-thread-safe check against the cached live set. Triggers a lazy background refresh. */
+    public static boolean isLiveCached(String name) {
+        if (name == null || name.isEmpty()) return false;
+        long now = System.currentTimeMillis();
+        if (now - liveCacheAt > 6000 && !liveRefreshing) refreshLiveCache(now);
+        Set<String> c = liveCache;
+        return !c.isEmpty() && c.contains(name.toLowerCase(Locale.US));
+    }
+
+    private static void refreshLiveCache(long now) {
+        liveRefreshing = true;
+        liveCacheAt = now; // stamp first so we don't spawn a stampede
+        try {
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        Set<String> src = liveUsernames(); // DB read, off the UI thread
+                        java.util.HashSet<String> snap = new java.util.HashSet<>();
+                        for (String u : src) if (u != null) snap.add(u.toLowerCase(Locale.US));
+                        liveCache = snap;
+                    } catch (Throwable ignored) {
+                    } finally {
+                        liveRefreshing = false;
+                    }
+                }
+            }, "venista-live-cache").start();
+        } catch (Throwable t) {
+            liveRefreshing = false;
+        }
+    }
+
     /** Usernames mentioned across a user's stored stories, resolved from the JSON we kept. */
     public static List<String> mentionsOf(String username) {
         Application app = app();
