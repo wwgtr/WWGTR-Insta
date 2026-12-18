@@ -35,7 +35,7 @@ public final class TextActions {
         }
         final String all = text.trim();
         AlertDialog d = dialog(activity)
-                .setView(selectable(activity, all))
+                .setView(withChips(activity, all))
                 .setPositiveButton(Txt.s(R.string.ifl_text_copy), (dd, w) -> copy(activity, all))
                 .setNeutralButton(Txt.s(R.string.ifl_text_translate, Translator.NAMES[Translator.selected(activity)]),
                         (dd, w) -> translate(activity, all))
@@ -86,6 +86,84 @@ public final class TextActions {
                     translate(activity, source);
                 })
                 .show();
+    }
+
+    /**
+     * The selectable text with a row of "copy just this" chips on top: @mentions, #hashtags,
+     * links and numbers found in the text. Each chip copies that set alone; a chip shows only
+     * when the text actually contains that kind of thing. Nothing network, nothing stored.
+     */
+    private static View withChips(Activity a, String text) {
+        View chips = chipsFor(a, text);
+        View body = selectable(a, text);
+        if (chips == null) return body;
+        android.widget.LinearLayout box = new android.widget.LinearLayout(a);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        box.addView(chips, new ViewGroup.LayoutParams(-1, -2));
+        box.addView(body, new android.widget.LinearLayout.LayoutParams(-1, -2));
+        return box;
+    }
+
+    private static final java.util.regex.Pattern LINK =
+            java.util.regex.Pattern.compile("(?i)\\b(?:https?://|www\\.)\\S+");
+    private static final java.util.regex.Pattern NUMBER =
+            java.util.regex.Pattern.compile("\\+?\\d[\\d\\u0660-\\u0669][\\d\\u0660-\\u0669 ._-]{4,}[\\d\\u0660-\\u0669]");
+
+    /** Pull every match of a pattern out of the text, in order, without repeats. */
+    private static java.util.List<String> extract(java.util.regex.Pattern p, String text, boolean group1) {
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        java.util.regex.Matcher m = p.matcher(text);
+        while (m.find()) out.add((group1 ? m.group(1) : m.group()).trim());
+        return new java.util.ArrayList<>(out);
+    }
+
+    /** A scrolling row of copy-subset chips, or null when the text has nothing to pull out. */
+    private static View chipsFor(Activity a, String text) {
+        final java.util.List<String> mentions = extract(MENTION, text, true);
+        final java.util.List<String> tags = extract(TAG, text, true);
+        final java.util.List<String> links = extract(LINK, text, false);
+        final java.util.List<String> nums = extract(NUMBER, text, false);
+        if (mentions.isEmpty() && tags.isEmpty() && links.isEmpty() && nums.isEmpty()) return null;
+        float density = a.getResources().getDisplayMetrics().density;
+        int pad = Math.round(22 * density);
+        android.widget.LinearLayout row = new android.widget.LinearLayout(a);
+        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        row.setPadding(pad, Math.round(14 * density), pad, 0);
+        if (!mentions.isEmpty()) row.addView(chip(a, "@ " + mentions.size(), 0xFF9B87FF, join(mentions, "@")));
+        if (!tags.isEmpty())     row.addView(chip(a, "# " + tags.size(), 0xFF6EA8FF, join(tags, "#")));
+        if (!links.isEmpty())    row.addView(chip(a, "\uD83D\uDD17 " + links.size(), 0xFF4FB477, join(links, "")));
+        if (!nums.isEmpty())     row.addView(chip(a, "\u0661\u0662\u0663 " + nums.size(), 0xFFB0894A, join(nums, "")));
+        android.widget.HorizontalScrollView sc = new android.widget.HorizontalScrollView(a);
+        sc.setHorizontalScrollBarEnabled(false);
+        sc.addView(row);
+        return sc;
+    }
+
+    private static String join(java.util.List<String> items, String prefix) {
+        StringBuilder sb = new StringBuilder();
+        for (String s : items) { if (sb.length() > 0) sb.append('\n'); sb.append(prefix).append(s); }
+        return sb.toString();
+    }
+
+    private static View chip(Activity a, String label, int color, String payload) {
+        float density = a.getResources().getDisplayMetrics().density;
+        TextView t = new TextView(a);
+        t.setText(label);
+        t.setTextColor(0xFFFFFFFF);
+        t.setTextSize(13);
+        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        int px = Math.round(12 * density), py = Math.round(6 * density);
+        t.setPadding(px, py, px, py);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor((0x33 << 24) | (color & 0x00FFFFFF)); // translucent fill of the accent colour
+        bg.setStroke(Math.max(1, Math.round(density)), color);
+        bg.setCornerRadius(100);
+        t.setBackground(bg);
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(-2, -2);
+        lp.rightMargin = Math.round(8 * density);
+        t.setLayoutParams(lp);
+        t.setOnClickListener(v -> copy(a, payload)); // copy() already shows the "copied" toast
+        return t;
     }
 
     /** The text in a scrolling, selectable view: long-press a word and drag to choose any part. */

@@ -12,7 +12,8 @@ Status: ✅ done · 🔨 in progress · ⏳ queued · ⚠️ needs device test �
 - ⏳ Deep-link signature bypass (FeurStagram port)
 - ⏳ Response-level content filtering (feed/reels/explore/ads/suggested) (FeurStagram port)
 - ⏳ Following-feed-only, force SDR, permanent lock (FeurStagram)
-- 🔨 Mentions/owner via Pando getters (JSON serialize returns {}), then who's-live-in-search
+- ✅ Mentions/owner via Pando getters (replaced the {} JSON serialize)
+- ✅ Who's-live indicator (live dot before usernames; TextView surfaces) ⚠️ Compose lists + tray prefetch later
 - ⏳ Relationship analytics (who unfollowed), live recorder
 
 ## Appearance
@@ -37,7 +38,7 @@ Status: ✅ done · 🔨 in progress · ⏳ queued · ⚠️ needs device test �
 
 ## Translation & copy
 - ✅ Copy: selectable text + tappable tags/links (done); selective buttons later
-- 🔨 Copy: selective (@user/#tag/links/numbers); copy-all; media URL; toast
+- ✅ Copy: selective chips (@user/#tag/links/numbers) + copy-all + toast ⚠️ media URL chip later
 - ✅ Translate: cache + Lingva fallback + inline language picker (done); inline/batch/auto-DM later
 - ⏳ Unified long-press menu
 
