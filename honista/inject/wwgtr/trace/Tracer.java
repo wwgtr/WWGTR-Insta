@@ -60,12 +60,14 @@ public final class Tracer {
 
     private static void installCrashHandler() {
         final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
-        Thread.setDefaultUncaughtExceptionHandler((thread, err) -> {
-            try {
-                writeCrash(thread, err);
-                flush("crash");
-            } catch (Throwable ignored) { }
-            if (prev != null) prev.uncaughtException(thread, err); // keep normal crash behaviour
+        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+            @Override public void uncaughtException(Thread thread, Throwable err) {
+                try {
+                    writeCrash(thread, err);
+                    flush("crash");
+                } catch (Throwable ignored) { }
+                if (prev != null) prev.uncaughtException(thread, err); // keep normal crash behaviour
+            }
         });
     }
 
