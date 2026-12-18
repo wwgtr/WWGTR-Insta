@@ -85,6 +85,9 @@ public final class BioTools extends Overlay {
         java.util.List<venista.app.ui.InfoSheet.Row> rows = new java.util.ArrayList<>();
         // the @username as its own copyable row (it was only in the sheet subtitle before)
         if (!user.isEmpty()) rows.add(new venista.app.ui.InfoSheet.Row("@", user, false));
+        // a private note the user kept against this account (kept only on this phone)
+        String savedNote = user.isEmpty() ? "" : venista.app.archive.Archive.get(a).getNote(user);
+        if (!savedNote.isEmpty()) rows.add(new venista.app.ui.InfoSheet.Row("\uD83D\uDCDD ملاحظة", savedNote, true));
         rows.add(new venista.app.ui.InfoSheet.Row("ID", id.isEmpty() ? Txt.s(R.string.ifl_account_id_unknown) : id, false));
         rows.add(new venista.app.ui.InfoSheet.Row(Txt.s(R.string.ifl_account_pronouns),
                 text(screen, "profile_header_pronouns_above_vanity", "profile_header_pronouns"), false));
@@ -127,11 +130,44 @@ public final class BioTools extends Overlay {
         if (json != null) full.append("\n\n").append(json);
         String picUrl = profilePicture(json);
         venista.app.trace.Trace.step("account.info", "profile picture link " + (picUrl != null ? "found" : "not found"));
+        final String noteUser = user;
+        final String noteNow = savedNote;
+        Runnable noteBtn = user.isEmpty() ? null : () -> editNote(a, noteUser, noteNow);
         venista.app.ui.InfoSheet.show(a, pic, ViewText.of(name).trim(), user, rows, full.toString(),
                 Txt.s(R.string.ifl_account_save_pic), () -> {
                     if (picUrl != null) MediaGrab.saveEntry(a, UrlCatalog.Entry.of(UrlCatalog.Kind.IMAGE, picUrl, "jpg"));
                     else savePictureFromScreen(a, screen);
-                });
+                },
+                noteBtn == null ? null : (noteNow.isEmpty() ? "\uD83D\uDCDD إضافة ملاحظة" : "\uD83D\uDCDD تعديل الملاحظة"),
+                noteBtn);
+    }
+
+    /** A small editor for the private note kept against an account (stored only on this phone). */
+    private void editNote(android.app.Activity a, String user, String current) {
+        float density = a.getResources().getDisplayMetrics().density;
+        int pad = Math.round(20 * density);
+        final android.widget.EditText in = new android.widget.EditText(a);
+        in.setText(current);
+        in.setHint("ملاحظة أو وسوم خاصة بـ @" + user);
+        in.setTextColor(0xFFFFFFFF);
+        in.setHintTextColor(0xFF888888);
+        in.setMinLines(3);
+        in.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        in.setPadding(pad, pad, pad, pad);
+        in.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+        new android.app.AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("ملاحظة خاصة")
+                .setView(in)
+                .setPositiveButton("حفظ", (dd, w) -> {
+                    venista.app.archive.Archive.get(a).putNote(user, in.getText().toString());
+                    android.widget.Toast.makeText(a, "تم الحفظ", android.widget.Toast.LENGTH_SHORT).show();
+                })
+                .setNeutralButton("حذف", (dd, w) -> {
+                    venista.app.archive.Archive.get(a).putNote(user, "");
+                    android.widget.Toast.makeText(a, "تم الحذف", android.widget.Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton(Txt.s(android.R.string.cancel), null)
+                .show();
     }
 
     /** The biggest profile picture Instagram lists for the account (HD first). */

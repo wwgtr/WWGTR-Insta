@@ -35,7 +35,7 @@ public final class Archive extends SQLiteOpenHelper {
     }
 
     private Archive(Context c) {
-        super(c.getApplicationContext(), "ifl_archive.db", null, 3);
+        super(c.getApplicationContext(), "ifl_archive.db", null, 4);
     }
 
     public static synchronized Archive get(Context c) {
@@ -48,6 +48,12 @@ public final class Archive extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE people (username TEXT PRIMARY KEY, first_seen INTEGER, last_seen INTEGER, json TEXT)");
         visitsTable(db);
         mediaTables(db);
+        notesTable(db);
+    }
+
+    // A private note and tags the user keeps against an account, on this phone only.
+    private static void notesTable(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS notes (username TEXT PRIMARY KEY, note TEXT, at INTEGER)");
     }
 
     private static void visitsTable(SQLiteDatabase db) {
@@ -65,6 +71,37 @@ public final class Archive extends SQLiteOpenHelper {
     @Override public void onUpgrade(SQLiteDatabase db, int o, int n) {
         if (o < 2) visitsTable(db);
         if (o < 3) mediaTables(db);
+        if (o < 4) notesTable(db);
+    }
+
+    /** Saves (or clears) the private note the user keeps against an account. */
+    public void putNote(String username, String note) {
+        if (username == null || username.isEmpty()) return;
+        try {
+            if (note == null || note.trim().isEmpty()) {
+                getWritableDatabase().delete("notes", "username=?", new String[]{username.toLowerCase()});
+                return;
+            }
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put("username", username.toLowerCase());
+            v.put("note", note.trim());
+            v.put("at", System.currentTimeMillis());
+            getWritableDatabase().insertWithOnConflict("notes", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+        } catch (Throwable ignored) { }
+    }
+
+    /** The private note kept against an account, or an empty string when there is none. */
+    public String getNote(String username) {
+        if (username == null || username.isEmpty()) return "";
+        android.database.Cursor c = null;
+        try {
+            c = getReadableDatabase().rawQuery("SELECT note FROM notes WHERE username=?", new String[]{username.toLowerCase()});
+            if (c.moveToFirst()) { String s = c.getString(0); return s == null ? "" : s; }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) try { c.close(); } catch (Throwable ignored) { }
+        }
+        return "";
     }
 
     /** Stores (or refreshes) one story's raw JSON, keyed by media id. */

@@ -51,6 +51,12 @@ public final class InfoSheet {
     /** With one more full-width button under the others (e.g. save the profile picture). */
     public static void show(Activity a, Drawable avatar, String name, String username, List<Row> rows, String copyAll,
                             String extraLabel, Runnable extra) {
+        show(a, avatar, name, username, rows, copyAll, extraLabel, extra, null, null);
+    }
+
+    /** With two more full-width buttons under the others (e.g. save the picture, plus a note). */
+    public static void show(Activity a, Drawable avatar, String name, String username, List<Row> rows, String copyAll,
+                            String extraLabel, Runnable extra, String extraLabel2, Runnable extra2) {
         Dialog d = new Dialog(a);
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout root = new LinearLayout(a);
@@ -140,6 +146,12 @@ public final class InfoSheet {
             }), weight(a, false));
         }
 
+        if (extraLabel2 != null && extra2 != null) {
+            TextView x2 = button(a, extraLabel2, CARD, TEXT, v -> { d.dismiss(); extra2.run(); });
+            LinearLayout.LayoutParams x2l = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            x2l.topMargin = dp(a, 8);
+            root.addView(x2, x2l);
+        }
         if (extraLabel != null && extra != null) {
             TextView x = button(a, extraLabel, CARD, TEXT, v -> { d.dismiss(); extra.run(); });
             LinearLayout.LayoutParams xl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
