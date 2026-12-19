@@ -253,5 +253,14 @@ jobs:
             echo "Instafel sources are already up to date."
           else
             git commit -m "Regenerate Instafel sources from the app module (CI)"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
+            # race-tolerant: a parallel build (e.g. the other arch) may push first.
+            # rebase and retry a few times; never fail the build over this cosmetic push.
+            pushed=0
+            for i in 1 2 3 4 5; do
+              if git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}"; then
+                pushed=1; break
+              fi
+              echo "push attempt $i lost a race, retrying..."; sleep $((RANDOM % 5 + 2))
+            done
+            [ "$pushed" = 1 ] || echo "::warning::could not push regenerated sources (concurrent build won the race); APK build is unaffected."
           fi
