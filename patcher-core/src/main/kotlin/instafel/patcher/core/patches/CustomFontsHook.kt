@@ -279,6 +279,12 @@ class CustomFontsHook : InstafelPatch() {
                 val reg = next?.let { moveResult.matchEntire(method[it])?.groupValues?.get(1) }
                 if (next != null && reg != null) {
                     if (next + 1 < method.size && method[next + 1].contains("FontManager;->map")) { i = next + 1; continue }
+                    // R8 reuses one physical register for unrelated reference types within a method.
+                    // Overwriting reg with our Typeface result makes the verifier merge that Typeface
+                    // into a later use that expects another type (String, Drawable, ...) and reject the
+                    // whole class with a VerifyError. Only route when reg is never a foreign object type
+                    // elsewhere in this method.
+                    if (regGetsForeignObject(method, reg)) { i = next + 1; continue }
                     method.add(next + 1, "\n    " + mapCall.format(reg, reg) + "\n\n    move-result-object $reg")
                     sites++
                     i = next + 1
@@ -300,6 +306,8 @@ class CustomFontsHook : InstafelPatch() {
                 val regs = m.groupValues[1].split(",").map { it.trim() }
                 if (regs.size >= 2 && !regs[1].contains("..") && regs[1].isNotEmpty()) {
                     val reg = regs[1]
+                    // same register-reuse verifier guard as the create sweep
+                    if (regGetsForeignObject(method, reg)) { i++; continue }
                     method.add(i, "    " + mapCall.format(reg, reg) + "\n\n    move-result-object $reg\n")
                     sites++
                     i++
@@ -308,5 +316,42 @@ class CustomFontsHook : InstafelPatch() {
             i++
         }
         return sites
+    }
+
+    /**
+     * True when, anywhere in this method, [reg] is assigned a reference whose type is something other
+     * than Typeface (a String from const-string, a field/array/cast of another class, a non-Typeface
+     * call result, ...). If so, writing our Typeface into the same register would collide with that
+     * other type at a control-flow merge and the dalvik verifier would reject the class. Conservative:
+     * on any uncertainty it reports a collision so the site is skipped rather than risk a VerifyError.
+     */
+    private fun regGetsForeignObject(method: List<String>, reg: String): Boolean {
+        val r = Regex.escape(reg)
+        val tf = "Landroid/graphics/Typeface;"
+        for (idx in method.indices) {
+            val t = method[idx].trim()
+            if (Regex("""^const-string(?:/jumbo)?\s+$r\s*,""").containsMatchIn(t)) return true
+            if (Regex("""^const-class\s+$r\s*,""").containsMatchIn(t)) return true
+            if (Regex("""^aget-object\s+$r\s*,""").containsMatchIn(t)) return true
+            Regex("""^new-instance\s+$r\s*,\s*(L[^;]+;)""").find(t)?.let {
+                if (it.groupValues[1] != tf) return true
+            }
+            Regex("""^(?:iget-object|sget-object)\s+$r\s*,.*:(\[*L[^;]+;)\s*$""").find(t)?.let {
+                if (it.groupValues[1] != tf) return true
+            }
+            Regex("""^check-cast\s+$r\s*,\s*(\[*L[^;]+;)""").find(t)?.let {
+                if (it.groupValues[1] != tf) return true
+            }
+            // move-result-object reg fed by a call whose return type is not Typeface
+            if (Regex("""^move-result-object\s+$r\s*$""").matches(t)) {
+                val prev = (idx - 1 downTo maxOf(0, idx - 4))
+                    .map { method[it].trim() }.firstOrNull { it.isNotBlank() }
+                if (prev != null && prev.startsWith("invoke")) {
+                    val ret = Regex("""\)(\[*L[^;]+;)\s*$""").find(prev)?.groupValues?.get(1)
+                    if (ret != null && ret != tf) return true
+                }
+            }
+        }
+        return false
     }
 }
