@@ -33,6 +33,7 @@ public class AppInit {
         venista.app.trace.Trace.install(application);
         venista.app.utils.SignatureGuard.check(application); // stops a re-signed / repackaged copy
         venista.app.sec.RemoteConfig.start(application); // our own server-side control (flags, panic, values)
+        venista.app.sec.Integrity.install(application); // self-signature pinning (phase 1: detect + log only)
         venista.app.sec.Announce.start(application); // show server announcement (once per message id)
         venista.app.sec.UpdateGate.start(application); // forced update gate (repo-driven, Telegram-only)
         // each feature starts on its own, so one that fails cannot take the others with it
