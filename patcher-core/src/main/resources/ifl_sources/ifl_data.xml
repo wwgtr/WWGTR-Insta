@@ -1838,7 +1838,7 @@
             <string name="ifl_voice_send_failed">Send failed: %1$s</string>
             <string name="ifl_voice_sent">Sent as voice message.</string>
             <string name="ifl_voice_stop">■ Stop</string>
-            <string name="ifl_voice_tile_title">Send audio file as voice message</string>
+            <string name="ifl_voice_tile_title">Send audio or video file as voice message</string>
             <string name="ifl_voice_too_short">Audio is too short (minimum 1 second).</string>
             <string name="ifl_welcome_close">Close</string>
             <string name="ifl_welcome_message">Updates and support for this build are shared in the %1$s channel.</string>
