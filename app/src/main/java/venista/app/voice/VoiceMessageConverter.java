@@ -30,7 +30,8 @@ public final class VoiceMessageConverter {
     public static final int OUT_SAMPLE_RATE = 44100;
     public static final int OUT_BITRATE = 64000;
     public static final int DEFAULT_WAVEFORM_BARS = 64;
-    public static final long DEFAULT_MAX_DURATION_MS = 5L * 60L * 1000L;
+    /** 0 = no cap (see {@link #convert}: maxDurationMs &lt;= 0 means unlimited). */
+    public static final long DEFAULT_MAX_DURATION_MS = 0L;
 
     private static final String AAC = MediaFormat.MIMETYPE_AUDIO_AAC;
     /** Never block on one codec while another has work; the loop naps only when all are idle. */

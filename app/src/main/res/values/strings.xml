@@ -273,7 +273,7 @@
     <string name="ifl_d5_06">Restart Instagram</string>
 
     <!-- VOICE FROM FILE -->
-    <string name="ifl_voice_tile_title">Send audio file as voice message</string>
+    <string name="ifl_voice_tile_title">Send audio or video file as voice message</string>
     <string name="ifl_voice_not_ready">Open a chat in Instagram first, then try again.</string>
     <string name="ifl_voice_converting">Converting audio…</string>
     <string name="ifl_voice_too_short">Audio is too short (minimum 1 second).</string>

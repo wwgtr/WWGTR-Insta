@@ -62,10 +62,17 @@ public final class VoiceBridge {
         return sender != null && controller != null;
     }
 
+    /**
+     * Opens the system file picker for either an audio file or a video file. For a video, only
+     * its audio track becomes the voice message (see VoiceMessageConverter — it already picks
+     * out whichever track's MIME starts with "audio/" and ignores any video track, so a video
+     * source needs no special handling beyond offering it here).
+     */
     public static void pickAudio(Activity activity) {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("audio/*");
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"audio/*", "video/*"});
         activity.startActivityForResult(intent, REQUEST_PICK_AUDIO);
     }
 
