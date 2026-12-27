@@ -16,6 +16,10 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.text.Spannable;
+import android.text.SpannableString;
+import android.text.TextPaint;
+import android.text.style.MetricAffectingSpan;
 import venista.app.diag.Diag;
 import android.widget.TextView;
 
@@ -45,18 +49,25 @@ public final class FontManager {
     private static final String PREFS = "ifl_fonts";
     private static final String KEY_TEXT = "text";
     private static final String KEY_EMOJI = "emoji";
+    /** Optional second text font for Latin/English text; the "text" slot then draws Arabic only. */
+    private static final String KEY_LATIN = "latin";
     private static final String DIR = "ifl_fonts";
 
     private static Application app;
     private static File textFile;
     private static File emojiFile;
+    private static File latinFile;
     private static Typeface base;
     private static boolean baseBuilt;
+    private static Typeface baseLatin;
+    private static boolean baseLatinBuilt;
     private static boolean broken;
 
     /** Typefaces made here (identity), so a view that already has one is skipped. */
     private static final Set<Typeface> mine = Collections.newSetFromMap(new IdentityHashMap<Typeface, Boolean>());
     private static final Map<Integer, Typeface> derived = new java.util.HashMap<>();
+    private static final Map<Integer, Typeface> derivedAr = new java.util.HashMap<>();
+    private static final Map<TextView, Object[]> lastText = new WeakHashMap<>();
     private static final Map<Activity, ViewTreeObserver.OnGlobalLayoutListener> listeners = new WeakHashMap<>();
 
     private FontManager() {}
@@ -71,7 +82,7 @@ public final class FontManager {
             Diag.note("font.installed", "yes");
             // build the combined font (the emoji file is large) off the main thread right away,
             // so the first screen does not wait for it and emoji show in the user's font at once
-            if (textFile != null || emojiFile != null) {
+            if (anyFont()) {
                 new Thread(() -> {
                     long t0 = android.os.SystemClock.uptimeMillis();
                     map(Typeface.DEFAULT);
@@ -100,7 +111,13 @@ public final class FontManager {
     private static void loadFiles() {
         textFile = existing(prefs().getString(KEY_TEXT, null));
         emojiFile = existing(prefs().getString(KEY_EMOJI, null));
+        latinFile = existing(prefs().getString(KEY_LATIN, null));
     }
+
+    private static boolean anyFont() { return textFile != null || emojiFile != null || latinFile != null; }
+
+    /** Two different fonts: textFile draws Arabic runs, latinFile draws everything else. */
+    private static boolean separate() { return textFile != null && latinFile != null; }
 
     private static File existing(String path) {
         if (path == null) return null;
@@ -110,6 +127,8 @@ public final class FontManager {
 
     public static boolean hasText() { return textFile != null; }
     public static boolean hasEmoji() { return emojiFile != null; }
+    public static boolean hasLatin() { return latinFile != null; }
+    public static String latinName() { return latinFile == null ? "-" : latinFile.getName(); }
 
     private static final java.util.Map<String, Typeface> WITH_EMOJI = new java.util.HashMap<>();
 
@@ -148,7 +167,7 @@ public final class FontManager {
      */
     public static Typeface map(Typeface original) {
         try {
-            if (original == null || broken || app == null || (textFile == null && emojiFile == null)) return original;
+            if (original == null || broken || app == null || !anyFont()) return original;
             synchronized (FontManager.class) {
                 if (mine.contains(original)) return original;
                 Typeface d = derive(original);
@@ -222,6 +241,7 @@ public final class FontManager {
     public static boolean isInstalled() { return app != null; }
     public static java.io.File textFileNow() { return textFile; }
     public static java.io.File emojiFileNow() { return emojiFile; }
+    public static java.io.File latinFileNow() { return latinFile; }
     public static String textName() { return textFile == null ? "-" : textFile.getName(); }
     /**
      * True when the user's own emoji font is installed. Asked by the patched EmojiCompat
@@ -327,7 +347,76 @@ public final class FontManager {
         if (files != null) for (File f : files) f.delete();
         textFile = null;
         emojiFile = null;
+        latinFile = null;
         // Views keep our typeface until Instagram sets its own again: hand them a default first.
+        final Activity[] open = listeners.keySet().toArray(new Activity[0]);
+        onMain(new Runnable() {
+            @Override public void run() { for (Activity a : open) restoreAll(a); }
+        });
+        rebuild();
+    }
+
+    /** Picks the Latin/English font (the main text font then draws Arabic only). */
+    public static Result chooseLatin(Context context, Uri uri) {
+        Application a = (Application) context.getApplicationContext();
+        if (app == null) app = a;
+        File dir = new File(a.getFilesDir(), DIR);
+        if (!dir.isDirectory() && !dir.mkdirs()) return Result.ERROR;
+        File tmp = new File(dir, "latin.tmp");
+        try (InputStream in = a.getContentResolver().openInputStream(uri); FileOutputStream out = new FileOutputStream(tmp)) {
+            if (in == null) return Result.ERROR;
+            byte[] buf = new byte[64 * 1024];
+            long total = 0;
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                total += n;
+                if (total > MAX_FONT_BYTES) { tmp.delete(); return Result.TOO_BIG; }
+                out.write(buf, 0, n);
+            }
+        } catch (Throwable t) {
+            tmp.delete();
+            return Result.ERROR;
+        }
+        return finishLatin(tmp, dir);
+    }
+
+    /** Same, from a file already on disk (library / downloads). Never deletes src. */
+    public static Result chooseLatinFile(Context context, File src) {
+        Application a = (Application) context.getApplicationContext();
+        if (app == null) app = a;
+        File dir = new File(a.getFilesDir(), DIR);
+        if (!dir.isDirectory() && !dir.mkdirs()) return Result.ERROR;
+        if (src == null || !src.isFile()) return Result.ERROR;
+        if (src.length() > MAX_FONT_BYTES) return Result.TOO_BIG;
+        File tmp = new File(dir, "latin.tmp");
+        try (InputStream in = new java.io.FileInputStream(src); FileOutputStream out = new FileOutputStream(tmp)) {
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        } catch (Throwable t) {
+            tmp.delete();
+            return Result.ERROR;
+        }
+        return finishLatin(tmp, dir);
+    }
+
+    private static Result finishLatin(File tmp, File dir) {
+        if (!loads(tmp)) { tmp.delete(); return Result.NOT_A_FONT; }
+        File dest = new File(dir, "latin.font");
+        if (dest.exists()) dest.delete();
+        if (!tmp.renameTo(dest)) { tmp.delete(); return Result.ERROR; }
+        prefs().edit().putString(KEY_LATIN, dest.getAbsolutePath()).apply();
+        broken = false;
+        rebuild();
+        return Result.OK;
+    }
+
+    /** Back to one font for both scripts: forgets only the Latin/English font. */
+    public static void resetLatin(Context context) {
+        if (app == null) app = (Application) context.getApplicationContext();
+        prefs().edit().remove(KEY_LATIN).apply();
+        new File(new File(app.getFilesDir(), DIR), "latin.font").delete();
+        latinFile = null;
         final Activity[] open = listeners.keySet().toArray(new Activity[0]);
         onMain(new Runnable() {
             @Override public void run() { for (Activity a : open) restoreAll(a); }
@@ -354,7 +443,11 @@ public final class FontManager {
         loadFiles();
         base = null;
         baseBuilt = false;
+        baseLatin = null;
+        baseLatinBuilt = false;
         derived.clear();
+        derivedAr.clear();
+        lastText.clear();
         mine.clear();
         // Views may only be touched on the main thread, and choose() runs on a worker thread.
         final Activity[] open = listeners.keySet().toArray(new Activity[0]);
@@ -501,9 +594,21 @@ public final class FontManager {
         }
     }
 
+    /** The typeface a view gets: the Latin font when one is set (Arabic runs are spanned on top), else the main one. */
     private static synchronized Typeface derive(Typeface original) {
+        Typeface b = latinFile != null ? baseLatin() : base();
+        if (b == null) return null;
+        return deriveFrom(b, derived, original, true);
+    }
+
+    /** The Arabic-font variant used for Arabic runs when two separate fonts are set. */
+    private static synchronized Typeface deriveArabic(Typeface original) {
         Typeface b = base();
         if (b == null) return null;
+        return deriveFrom(b, derivedAr, original, false);
+    }
+
+    private static Typeface deriveFrom(Typeface b, Map<Integer, Typeface> cache, Typeface original, boolean track) {
         int weight = 400;
         boolean italic = false;
         if (original != null) {
@@ -511,15 +616,71 @@ public final class FontManager {
             italic = original.isItalic();
         }
         int key = weight * 2 + (italic ? 1 : 0);
-        Typeface d = derived.get(key);
+        Typeface d = cache.get(key);
         if (d == null) {
             d = Build.VERSION.SDK_INT >= 28
                     ? Typeface.create(b, weight, italic)
                     : Typeface.create(b, (weight >= 600 ? Typeface.BOLD : 0) | (italic ? Typeface.ITALIC : 0));
-            derived.put(key, d);
-            mine.add(d);
+            cache.put(key, d);
+            if (track) mine.add(d);
         }
         return d;
+    }
+
+    /** Latin/English font (+ the user's emoji font, then system fonts), built like base(). */
+    private static Typeface baseLatin() {
+        if (baseLatinBuilt) return baseLatin;
+        baseLatinBuilt = true;
+        try {
+            if (latinFile == null) return baseLatin = null;
+            if (Build.VERSION.SDK_INT < 29) return baseLatin = Typeface.createFromFile(latinFile);
+            Typeface.CustomFallbackBuilder builder = new Typeface.CustomFallbackBuilder(family(latinFile));
+            // Arabic font next, so text drawn without our spans (canvas, hints) still gets Arabic in it
+            if (textFile != null) builder.addCustomFallback(family(textFile));
+            if (emojiFile != null) builder.addCustomFallback(family(emojiFile));
+            builder.setSystemFallback("sans-serif");
+            return baseLatin = builder.build();
+        } catch (Throwable t) {
+            fail();
+            return baseLatin = null;
+        }
+    }
+
+    private static boolean isArabicScript(int cp) {
+        return (cp >= 0x0600 && cp <= 0x06FF) || (cp >= 0x0750 && cp <= 0x077F) || (cp >= 0x08A0 && cp <= 0x08FF)
+                || (cp >= 0xFB50 && cp <= 0xFDFF) || (cp >= 0xFE70 && cp <= 0xFEFF);
+    }
+
+    /** Paints one run with a fixed typeface; touches nothing else, so mention/link spans survive. */
+    private static final class ArabicFontSpan extends MetricAffectingSpan {
+        private final Typeface tf;
+        ArabicFontSpan(Typeface tf) { this.tf = tf; }
+        @Override public void updateDrawState(TextPaint p) { p.setTypeface(tf); }
+        @Override public void updateMeasureState(TextPaint p) { p.setTypeface(tf); }
+    }
+
+    /** With two fonts set: draw each Arabic-script run in the Arabic font (the view's own font is the Latin one). */
+    private static void applyArabicRuns(TextView tv, CharSequence text) {
+        if (text == null || text.length() == 0) return;
+        Typeface ar = deriveArabic(tv.getTypeface());
+        if (ar == null) return;
+        Spannable sp;
+        if (text instanceof Spannable) {
+            sp = (Spannable) text;
+            for (ArabicFontSpan o : sp.getSpans(0, sp.length(), ArabicFontSpan.class)) sp.removeSpan(o);
+        } else {
+            sp = new SpannableString(text);
+        }
+        int n = sp.length(), start = -1, added = 0;
+        for (int i = 0; i < n; ) {
+            int cp = Character.codePointAt(sp, i);
+            boolean arabic = isArabicScript(cp);
+            if (arabic && start < 0) start = i;
+            if (!arabic && start >= 0) { sp.setSpan(new ArabicFontSpan(ar), start, i, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE); start = -1; added++; }
+            i += Character.charCount(cp);
+        }
+        if (start >= 0) { sp.setSpan(new ArabicFontSpan(ar), start, n, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE); added++; }
+        if (sp != text && added > 0) tv.setText(sp, TextView.BufferType.SPANNABLE);
     }
 
     // ---- watching screens -----------------------------------------------------------------------
@@ -539,12 +700,12 @@ public final class FontManager {
             final View decor = root;
             ViewTreeObserver.OnGlobalLayoutListener l = new ViewTreeObserver.OnGlobalLayoutListener() {
                 @Override public void onGlobalLayout() {
-                    if (!broken && (textFile != null || emojiFile != null)) guardedWalk(decor);
+                    if (!broken && anyFont()) guardedWalk(decor);
                 }
             };
             listeners.put(activity, l);
             root.getViewTreeObserver().addOnGlobalLayoutListener(l);
-            if (textFile != null || emojiFile != null) guardedWalk(root);
+            if (anyFont()) guardedWalk(root);
         } catch (Throwable t) {
             fail();
         }
@@ -578,15 +739,29 @@ public final class FontManager {
 
     private static void apply(TextView tv) {
         Typeface current = tv.getTypeface();
-        if (current != null && isMine(current)) return;
         CharSequence text = tv.getText();
+        boolean sep = separate();
+        boolean isMineNow = current != null && isMine(current);
+        if (isMineNow) {
+            if (!sep) return;
+            Object[] last = lastText.get(tv);
+            if (last != null && last[0] == text && (Integer) last[1] == (text == null ? 0 : text.length())) return;
+        }
         // Icon fonts draw private-use characters; leave those views alone.
         if (text != null && text.length() > 0) {
             char c = text.charAt(0);
             if (c >= 0xE000 && c <= 0xF8FF) return;
         }
-        Typeface d = derive(current);
-        if (d != null) { tv.setTypeface(d); Diag.hit("font.textview_changed"); }
+        Typeface d = null;
+        if (!isMineNow) {
+            d = derive(current);
+            if (d != null) { tv.setTypeface(d); Diag.hit("font.textview_changed"); }
+        }
+        if (sep) {
+            applyArabicRuns(tv, text);
+            CharSequence now = tv.getText();
+            lastText.put(tv, new Object[]{now, now == null ? 0 : now.length()});
+        }
         traceMap("view", current, d, tv);
     }
 

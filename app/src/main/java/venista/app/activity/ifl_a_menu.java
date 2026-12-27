@@ -44,7 +44,9 @@ import venista.app.voice.VoiceBridge;
 public class ifl_a_menu extends AppCompatActivity {
     private static final int REQ_FONT = 4101;
     private static final int REQ_EMOJI = 4102;
+    private static final int REQ_LATIN = 4103;
     private MenuView.Row fontRow;
+    private MenuView.Row latinRow;
     private MenuView.Row emojiRow;
     private MenuView menu;
 
@@ -184,12 +186,23 @@ public class ifl_a_menu extends AppCompatActivity {
         MenuView.Section s = menu.section(R.string.ifl_section_look, Icons.of(this, R.string.ifl_section_look));
         fontRow = s.action(Icons.of(this, R.string.ifl_font_tile), R.string.ifl_ui_font, R.string.ifl_ui_font_d,
                 () -> pickFont(REQ_FONT));
+        latinRow = s.action(Icons.of(this, R.string.ifl_font_tile), R.string.ifl_ui_font_latin, R.string.ifl_ui_font_latin_d,
+                () -> pickFont(REQ_LATIN));
+        // long-press: back to one font for both scripts
+        latinRow.view.setOnLongClickListener(v -> {
+            FontManager.resetLatin(ifl_a_menu.this);
+            Toast.makeText(ifl_a_menu.this, Txt.s(R.string.ifl_font_latin_reset), Toast.LENGTH_SHORT).show();
+            refreshFontRows();
+            return true;
+        });
         emojiRow = s.action(Icons.of(this, R.string.ifl_emoji_tile), R.string.ifl_ui_emoji, R.string.ifl_ui_font_d,
                 () -> pickFont(REQ_EMOJI));
         s.action(Icons.of(this, R.string.ifl_font_tile), R.string.ifl_sf_title, R.string.ifl_sf_desc,
                 () -> startActivity(new Intent(ifl_a_menu.this, ifl_a_story_fonts.class)));
         s.action(Icons.of(this, R.string.ifl_fonts_repo_title), R.string.ifl_fonts_repo_title, R.string.ifl_fonts_repo_short,
                 () -> startActivity(new Intent(ifl_a_menu.this, ifl_a_fonts_repo.class)));
+        s.action(Icons.of(this, R.string.ifl_fonts_repo_title), R.string.ifl_fonts_lib_title, R.string.ifl_fonts_lib_short,
+                () -> startActivity(new Intent(ifl_a_menu.this, ifl_a_fonts_library.class)));
         s.action(Icons.of(this, R.string.ifl_look_title), R.string.ifl_look_title, R.string.ifl_look_d,
                 () -> startActivity(new Intent(ifl_a_menu.this, ifl_a_look.class)));
         s.action(Icons.of(this, R.string.ifl_font_reset), R.string.ifl_font_reset, 0, () -> {
@@ -317,7 +330,10 @@ public class ifl_a_menu extends AppCompatActivity {
     }
 
     private void refreshFontRows() {
-        if (fontRow != null) fontRow.setTitle(FontManager.hasText() ? R.string.ifl_ui_font_set : R.string.ifl_ui_font);
+        if (fontRow != null) fontRow.setTitle(FontManager.hasLatin()
+                ? (FontManager.hasText() ? R.string.ifl_ui_font_ar_set : R.string.ifl_ui_font_ar)
+                : (FontManager.hasText() ? R.string.ifl_ui_font_set : R.string.ifl_ui_font));
+        if (latinRow != null) latinRow.setTitle(FontManager.hasLatin() ? R.string.ifl_ui_font_latin_set : R.string.ifl_ui_font_latin);
         if (emojiRow != null) emojiRow.setTitle(FontManager.hasEmoji() ? R.string.ifl_ui_emoji_set : R.string.ifl_ui_emoji);
     }
 
@@ -328,10 +344,10 @@ public class ifl_a_menu extends AppCompatActivity {
         startActivityForResult(intent, request);
     }
 
-    private void applyPickedFont(final android.net.Uri uri, final boolean emoji) {
+    private void applyPickedFont(final android.net.Uri uri, final boolean emoji, final boolean latin) {
         new Thread(() -> {
-            final FontManager.Result r = FontManager.choose(ifl_a_menu.this, uri, emoji);
-            venista.app.diag.Diag.note(emoji ? "font.emoji_pick" : "font.text_pick", r.name());
+            final FontManager.Result r = latin ? FontManager.chooseLatin(ifl_a_menu.this, uri) : FontManager.choose(ifl_a_menu.this, uri, emoji);
+            venista.app.diag.Diag.note(latin ? "font.latin_pick" : emoji ? "font.emoji_pick" : "font.text_pick", r.name());
             runOnUiThread(() -> {
                 int msg;
                 switch (r) {
@@ -350,9 +366,9 @@ public class ifl_a_menu extends AppCompatActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQ_FONT || requestCode == REQ_EMOJI) {
+        if (requestCode == REQ_FONT || requestCode == REQ_EMOJI || requestCode == REQ_LATIN) {
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
-                applyPickedFont(data.getData(), requestCode == REQ_EMOJI);
+                applyPickedFont(data.getData(), requestCode == REQ_EMOJI, requestCode == REQ_LATIN);
             }
             return;
         }

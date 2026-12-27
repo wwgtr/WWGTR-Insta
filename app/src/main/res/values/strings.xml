@@ -392,7 +392,15 @@
     <string name="ifl_ui_call_d">Both sides. Tell the other person</string>
     <string name="ifl_ui_font">App font</string>
     <string name="ifl_ui_font_set">App font (custom)</string>
+    <string name="ifl_fonts_lib_title">Downloaded fonts &amp; emoji</string>
+    <string name="ifl_fonts_lib_short">Your downloaded fonts: apply, export or delete</string>
     <string name="ifl_ui_font_d">Choose a .ttf or .otf file</string>
+    <string name="ifl_ui_font_ar_set">Arabic font (custom)</string>
+    <string name="ifl_ui_font_ar">Arabic font</string>
+    <string name="ifl_ui_font_latin">English font</string>
+    <string name="ifl_ui_font_latin_set">English font (custom)</string>
+    <string name="ifl_ui_font_latin_d">Choose a .ttf or .otf file. Long-press to use one font for both</string>
+    <string name="ifl_font_latin_reset">One font for both Arabic and English</string>
     <string name="ifl_ui_emoji">App emoji</string>
     <string name="ifl_ui_emoji_set">App emoji (custom)</string>
     <string name="ifl_ui_autoplay">Stop video autoplay</string>

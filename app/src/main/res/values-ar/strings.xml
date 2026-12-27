@@ -366,7 +366,15 @@
     <string name="ifl_ui_call_d">الطرفان. أخبر الطرف الآخر</string>
     <string name="ifl_ui_font">خط التطبيق</string>
     <string name="ifl_ui_font_set">خط التطبيق (مخصص)</string>
+    <string name="ifl_fonts_lib_title">الخطوط والإيموجي المحمّلة</string>
+    <string name="ifl_fonts_lib_short">خطوطك المحمّلة: طبّق أو صدّر أو احذف</string>
     <string name="ifl_ui_font_d">اختر ملف ‎.ttf أو ‎.otf</string>
+    <string name="ifl_ui_font_ar_set">خط العربي (مخصص)</string>
+    <string name="ifl_ui_font_ar">خط العربي</string>
+    <string name="ifl_ui_font_latin">خط الإنكليزي</string>
+    <string name="ifl_ui_font_latin_set">خط الإنكليزي (مخصص)</string>
+    <string name="ifl_ui_font_latin_d">اختر ملف ‎.ttf أو ‎.otf — اضغط مطولًا للرجوع لخط واحد للاثنين</string>
+    <string name="ifl_font_latin_reset">صار خط واحد للعربي والإنكليزي</string>
     <string name="ifl_ui_emoji">إيموجي التطبيق</string>
     <string name="ifl_ui_emoji_set">إيموجي التطبيق (مخصص)</string>
     <string name="ifl_ui_autoplay">إيقاف التشغيل التلقائي</string>

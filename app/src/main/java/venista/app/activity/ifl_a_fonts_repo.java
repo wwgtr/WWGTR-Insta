@@ -32,6 +32,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import venista.app.R;
+import venista.app.font.FontLibrary;
 import venista.app.font.FontManager;
 import venista.app.trace.Trace;
 import venista.app.ui.Txt;
@@ -227,13 +228,13 @@ public class ifl_a_fonts_repo extends Activity {
             btn.setText(Txt.s(R.string.ifl_fonts_repo_downloading));
             bar.setVisibility(View.VISIBLE);
             bar.setProgress(0);
-            download(name, url, emoji, bar, btn, bgd);
+            download(name, url, emoji, by, bar, btn, bgd);
         });
         return card;
     }
 
     /** The font itself, in the background, with the progress bar moving; then it is installed. */
-    private void download(String name, String url, boolean emoji, ProgressBar bar, TextView btn, GradientDrawable bgd) {
+    private void download(String name, String url, boolean emoji, String by, ProgressBar bar, TextView btn, GradientDrawable bgd) {
         NET.execute(() -> {
             File out = new File(getCacheDir(), "repo_" + Integer.toHexString(url.hashCode()) + (emoji ? ".emoji" : ".font"));
             try {
@@ -260,6 +261,9 @@ public class ifl_a_fonts_repo extends Activity {
                 }
                 Trace.step("fonts.repo", "downloaded " + name + " (" + got / 1024 + " KB), installing as " + (emoji ? "emoji" : "text"));
                 MAIN.post(() -> bar.setProgress(100));
+                // Keep a permanent copy in the library (the cache file above can be cleared by the OS
+                // at any time), so switching back to this font later needs no re-download.
+                FontLibrary.add(this, FontLibrary.idFor(url, name), name, emoji, by, out);
                 final FontManager.Result r = FontManager.chooseFile(this, out, emoji);
                 MAIN.post(() -> {
                     bar.setVisibility(View.GONE);
