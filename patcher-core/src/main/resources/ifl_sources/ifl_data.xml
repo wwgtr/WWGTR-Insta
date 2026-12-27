@@ -704,6 +704,7 @@
             <public name="ifl_follows_you" type="string"/>
             <public name="ifl_font_applied" type="string"/>
             <public name="ifl_font_error" type="string"/>
+            <public name="ifl_font_latin_reset" type="string"/>
             <public name="ifl_font_needs_text" type="string"/>
             <public name="ifl_font_not_a_font" type="string"/>
             <public name="ifl_font_reset" type="string"/>
@@ -711,6 +712,8 @@
             <public name="ifl_font_tile_set" type="string"/>
             <public name="ifl_font_too_big" type="string"/>
             <public name="ifl_font_was_reset" type="string"/>
+            <public name="ifl_fonts_lib_short" type="string"/>
+            <public name="ifl_fonts_lib_title" type="string"/>
             <public name="ifl_fonts_repo_applied" type="string"/>
             <public name="ifl_fonts_repo_desc" type="string"/>
             <public name="ifl_fonts_repo_download" type="string"/>
@@ -963,7 +966,12 @@
             <public name="ifl_ui_emoji_set" type="string"/>
             <public name="ifl_ui_employee" type="string"/>
             <public name="ifl_ui_font" type="string"/>
+            <public name="ifl_ui_font_ar" type="string"/>
+            <public name="ifl_ui_font_ar_set" type="string"/>
             <public name="ifl_ui_font_d" type="string"/>
+            <public name="ifl_ui_font_latin" type="string"/>
+            <public name="ifl_ui_font_latin_d" type="string"/>
+            <public name="ifl_ui_font_latin_set" type="string"/>
             <public name="ifl_ui_font_set" type="string"/>
             <public name="ifl_ui_general" type="string"/>
             <public name="ifl_ui_ghost" type="string"/>
@@ -1457,6 +1465,7 @@
             <string name="ifl_follows_you">Follows you</string>
             <string name="ifl_font_applied">Applied. It shows on every screen as it is drawn.</string>
             <string name="ifl_font_error">Could not read the file.</string>
+            <string name="ifl_font_latin_reset">One font for both Arabic and English</string>
             <string name="ifl_font_needs_text">This emoji font also contains letters and digits. Choose an app font first, then add the emoji font.</string>
             <string name="ifl_font_not_a_font">This file is not a usable font. Use a .ttf or .otf file.</string>
             <string name="ifl_font_reset">Reset font and emoji to Instagram defaults</string>
@@ -1464,6 +1473,8 @@
             <string name="ifl_font_tile_set">App font: custom font in use (tap to change)</string>
             <string name="ifl_font_too_big">This font file is too large (limit 40 MB).</string>
             <string name="ifl_font_was_reset">Font and emoji reset.</string>
+            <string name="ifl_fonts_lib_short">Your downloaded fonts: apply, export or delete</string>
+            <string name="ifl_fonts_lib_title">Downloaded fonts &amp; emoji</string>
             <string name="ifl_fonts_repo_applied">Applied ✓</string>
             <string name="ifl_fonts_repo_desc">Previews load without downloading the whole font; tapping download fetches it in the background with a progress bar, then sets it.</string>
             <string name="ifl_fonts_repo_download">Download</string>
@@ -1716,7 +1727,12 @@
             <string name="ifl_ui_emoji_set">App emoji (custom)</string>
             <string name="ifl_ui_employee">Employee mode</string>
             <string name="ifl_ui_font">App font</string>
+            <string name="ifl_ui_font_ar">Arabic font</string>
+            <string name="ifl_ui_font_ar_set">Arabic font (custom)</string>
             <string name="ifl_ui_font_d">Choose a .ttf or .otf file</string>
+            <string name="ifl_ui_font_latin">English font</string>
+            <string name="ifl_ui_font_latin_d">Choose a .ttf or .otf file. Long-press to use one font for both</string>
+            <string name="ifl_ui_font_latin_set">English font (custom)</string>
             <string name="ifl_ui_font_set">App font (custom)</string>
             <string name="ifl_ui_general">GENERAL</string>
             <string name="ifl_ui_ghost">Ghost mode</string>
