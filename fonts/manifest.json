@@ -664,54 +664,6 @@
       "by": "Google Fonts — SIL OFL 1.1",
       "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/ibm-plex-sans-arabic.ttf",
       "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/ibm-plex-sans-arabic.png"
-    },
-    {
-      "name": "Poppins",
-      "kind": "font",
-      "size": 160316,
-      "by": "Google Fonts — SIL OFL 1.1",
-      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/poppins.ttf",
-      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/poppins.png"
-    },
-    {
-      "name": "Montserrat",
-      "kind": "font",
-      "size": 744936,
-      "by": "Google Fonts — SIL OFL 1.1",
-      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/montserrat.ttf",
-      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/montserrat.png"
-    },
-    {
-      "name": "Pacifico",
-      "kind": "font",
-      "size": 329380,
-      "by": "Google Fonts — SIL OFL 1.1",
-      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/pacifico.ttf",
-      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/pacifico.png"
-    },
-    {
-      "name": "Bebas Neue",
-      "kind": "font",
-      "size": 61400,
-      "by": "Google Fonts — SIL OFL 1.1",
-      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/bebas-neue.ttf",
-      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/bebas-neue.png"
-    },
-    {
-      "name": "Dancing Script",
-      "kind": "font",
-      "size": 133636,
-      "by": "Google Fonts — SIL OFL 1.1",
-      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/dancing-script.ttf",
-      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/dancing-script.png"
-    },
-    {
-      "name": "Playfair Display",
-      "kind": "font",
-      "size": 300724,
-      "by": "Google Fonts — SIL OFL 1.1",
-      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/playfair-display.ttf",
-      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/playfair-display.png"
     }
   ]
 }
