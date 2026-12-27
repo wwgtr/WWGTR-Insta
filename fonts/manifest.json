@@ -536,6 +536,182 @@
       "by": "User-provided",
       "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/zainmobileswashes-vf.ttf",
       "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/zainmobileswashes-vf.png"
+    },
+    {
+      "name": "Amiri",
+      "kind": "font",
+      "size": 431116,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/amiri.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/amiri.png"
+    },
+    {
+      "name": "Amiri Bold",
+      "kind": "font",
+      "size": 413480,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/amiri-bold.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/amiri-bold.png"
+    },
+    {
+      "name": "Lateef",
+      "kind": "font",
+      "size": 241092,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/lateef.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/lateef.png"
+    },
+    {
+      "name": "Scheherazade New",
+      "kind": "font",
+      "size": 331504,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/scheherazade-new.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/scheherazade-new.png"
+    },
+    {
+      "name": "Lalezar",
+      "kind": "font",
+      "size": 290016,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/lalezar.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/lalezar.png"
+    },
+    {
+      "name": "Rakkas",
+      "kind": "font",
+      "size": 146824,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/rakkas.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/rakkas.png"
+    },
+    {
+      "name": "Jomhuria",
+      "kind": "font",
+      "size": 172276,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/jomhuria.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/jomhuria.png"
+    },
+    {
+      "name": "Reem Kufi",
+      "kind": "font",
+      "size": 127152,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/reem-kufi.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/reem-kufi.png"
+    },
+    {
+      "name": "El Messiri",
+      "kind": "font",
+      "size": 138664,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/el-messiri.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/el-messiri.png"
+    },
+    {
+      "name": "Mada",
+      "kind": "font",
+      "size": 181408,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/mada.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/mada.png"
+    },
+    {
+      "name": "Almarai",
+      "kind": "font",
+      "size": 152824,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/almarai.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/almarai.png"
+    },
+    {
+      "name": "Katibeh",
+      "kind": "font",
+      "size": 189124,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/katibeh.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/katibeh.png"
+    },
+    {
+      "name": "Mirza",
+      "kind": "font",
+      "size": 177820,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/mirza.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/mirza.png"
+    },
+    {
+      "name": "Aref Ruqaa",
+      "kind": "font",
+      "size": 110696,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/aref-ruqaa.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/aref-ruqaa.png"
+    },
+    {
+      "name": "Changa",
+      "kind": "font",
+      "size": 132140,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/changa.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/changa.png"
+    },
+    {
+      "name": "IBM Plex Sans Arabic",
+      "kind": "font",
+      "size": 235924,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/ibm-plex-sans-arabic.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/ibm-plex-sans-arabic.png"
+    },
+    {
+      "name": "Poppins",
+      "kind": "font",
+      "size": 160316,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/poppins.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/poppins.png"
+    },
+    {
+      "name": "Montserrat",
+      "kind": "font",
+      "size": 744936,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/montserrat.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/montserrat.png"
+    },
+    {
+      "name": "Pacifico",
+      "kind": "font",
+      "size": 329380,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/pacifico.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/pacifico.png"
+    },
+    {
+      "name": "Bebas Neue",
+      "kind": "font",
+      "size": 61400,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/bebas-neue.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/bebas-neue.png"
+    },
+    {
+      "name": "Dancing Script",
+      "kind": "font",
+      "size": 133636,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/dancing-script.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/dancing-script.png"
+    },
+    {
+      "name": "Playfair Display",
+      "kind": "font",
+      "size": 300724,
+      "by": "Google Fonts — SIL OFL 1.1",
+      "url": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/files/playfair-display.ttf",
+      "preview": "https://raw.githubusercontent.com/wwgtr/WWGTR-Insta/main/fonts/previews/playfair-display.png"
     }
   ]
 }
