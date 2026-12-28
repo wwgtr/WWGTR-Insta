@@ -327,7 +327,9 @@ public final class MediaGrab {
 
     /** The picture or video shown in this carousel page. */
     public static void saveCarouselPage(Activity a, View page, boolean video) {
-        if (video) chooseVideo(a, "FEED");
+        // Instagram tags a carousel page's video "CAROUSEL_ITEM", never "FEED" — matching "FEED"
+        // here always missed, so the per-page carousel video button could never find its URL.
+        if (video) chooseVideo(a, "CAROUSEL");
         else savePhoto(a, page);
     }
 

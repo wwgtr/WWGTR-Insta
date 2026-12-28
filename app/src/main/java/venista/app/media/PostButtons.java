@@ -140,8 +140,12 @@ public final class PostButtons extends Overlay {
             Icons.pop(b);
             boolean reel = anchor.getId() == screen.id("clips_video_container");
             View media = reel ? null : mediaAbove(anchor);
-            if (reel || (media != null && isVideoView(media))) MediaGrab.chooseVideo(activity, reel ? "CLIPS" : "FEED");
-            else if (media != null) MediaGrab.savePhoto(activity, media);
+            if (reel) { MediaGrab.chooseVideo(activity, "CLIPS"); return; }
+            if (media != null && isVideoView(media)) {
+                // a carousel page's video is tagged "CAROUSEL_ITEM" by Instagram, never "FEED"
+                boolean carousel = media.getId() != 0 && media.getId() == screen.id("carousel_video_image");
+                MediaGrab.chooseVideo(activity, carousel ? "CAROUSEL" : "FEED");
+            } else if (media != null) MediaGrab.savePhoto(activity, media);
             else toast("لم أجد المنشور");
         }
 
