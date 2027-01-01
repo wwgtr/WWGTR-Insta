@@ -68,10 +68,10 @@ JNIEXPORT void JNICALL Java_venista_app_asr_Native_free(JNIEnv *e, jclass c, jlo
     tinyasr_free((tinyasr_models *) (intptr_t) m);
 }
 
-JNIEXPORT jlong JNICALL Java_venista_app_asr_Native_sessionNew(JNIEnv *e, jclass c, jlong m, jstring lang) {
+JNIEXPORT jlong JNICALL Java_venista_app_asr_Native_sessionNew(JNIEnv *e, jclass c, jlong m, jstring lang, jint beam) {
     const char *l = utf(e, lang);
     g_err[0] = 0;
-    tinyasr_session *s = tinyasr_session_new((tinyasr_models *) (intptr_t) m, l, NULL, 0, 0, g_err, sizeof g_err);
+    tinyasr_session *s = tinyasr_session_new((tinyasr_models *) (intptr_t) m, l, NULL, (uint32_t) (beam < 0 ? 0 : beam), 0, g_err, sizeof g_err);
     rel(e, lang, l);
     return (jlong) (intptr_t) s;
 }

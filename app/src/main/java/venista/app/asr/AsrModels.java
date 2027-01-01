@@ -1,6 +1,8 @@
 package venista.app.asr;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -10,18 +12,37 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.zip.GZIPInputStream;
 
-/** The recognizer and VAD model files: downloaded once from the tinyasr repository, unpacked, kept. */
-final class AsrModels {
+/**
+ * The recognizer and VAD model files: downloaded from the tinyasr repository (on demand, from the
+ * settings screen or the first time dictation is used), unpacked, kept. One download at a time,
+ * with a percentage anybody can watch and a way to cancel.
+ */
+public final class AsrModels {
     /** tinyasr commit the model files are taken from. */
     private static final String BASE = "https://raw.githubusercontent.com/dkaraush/tinyasr/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models/";
+    private static final long MODEL_MIN = 1_000_000L, VAD_MIN = 100_000L;
 
-    interface Progress { void percent(int p); }
+    public interface Progress { void percent(int p); }
+
+    /** Told (on the main thread) whenever the download moves, finishes or fails. */
+    public interface Listener { void changed(); }
+
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static volatile boolean running, cancel;
+    private static volatile int percent;
+    private static volatile String model = "", error = "";
+    private static volatile Listener listener;
 
     private AsrModels() {}
 
-    /** Model file for a dictation language. */
-    static String modelFor(String lang) {
-        return "en".equals(lang) ? "en-es-it-pt" : "ar";
+    /** Model file for a dictation language code. */
+    public static String modelFor(String lang) {
+        return AsrLangs.find("ar".equals(base(lang)) ? "ar" : lang).model;
+    }
+
+    private static String base(String code) {
+        int i = code == null ? -1 : code.indexOf('-');
+        return i < 0 ? String.valueOf(code) : code.substring(0, i);
     }
 
     static File dir(Context c) {
@@ -33,14 +54,67 @@ final class AsrModels {
     static File asr(Context c, String model) { return new File(dir(c), model + ".tzf"); }
     static File vad(Context c) { return new File(dir(c), "silero_vad.onnx"); }
 
-    static boolean ready(Context c, String model) {
-        return asr(c, model).length() > 1_000_000L && vad(c).length() > 100_000L;
+    public static boolean ready(Context c, String model) {
+        return asr(c, model).length() > MODEL_MIN && vad(c).length() > VAD_MIN;
     }
 
-    /** Downloads whatever is missing. Throws on failure; a half-finished file is never kept. */
-    static void ensure(Context c, String model, Progress p) throws Exception {
-        if (!vad(c).isFile() || vad(c).length() < 100_000L) fetch(BASE + "silero_vad.onnx.gz", vad(c), null);
-        if (!asr(c, model).isFile() || asr(c, model).length() < 1_000_000L) fetch(BASE + model + ".tzf.gz", asr(c, model), p);
+    /** Size on the phone of one model (0 when it is not there). */
+    public static long sizeOnDisk(Context c, String model) { return asr(c, model).length(); }
+
+    /** Removes one model (the shared VAD stays while any other model remains). */
+    public static void delete(Context c, String model) {
+        asr(c, model).delete();
+        boolean any = false;
+        File[] all = dir(c).listFiles();
+        if (all != null) for (File f : all) if (f.getName().endsWith(".tzf")) any = true;
+        if (!any) vad(c).delete();
+    }
+
+    // ---- the running download ---------------------------------------------------------------
+
+    public static boolean downloading() { return running; }
+    public static int percent() { return percent; }
+    public static String downloadingModel() { return model; }
+    public static String lastError() { return error; }
+    public static void setListener(Listener l) { listener = l; }
+    public static void cancel() { cancel = true; }
+
+    private static void fire() {
+        final Listener l = listener;
+        if (l != null) MAIN.post(l::changed);
+    }
+
+    /** Starts downloading in the background; a second call for the same model does nothing. */
+    public static synchronized void start(Context c, String m) {
+        if (running) return;
+        running = true;
+        cancel = false;
+        percent = 0;
+        model = m;
+        error = "";
+        final Context app = c.getApplicationContext();
+        fire();
+        Thread t = new Thread(() -> {
+            try {
+                ensure(app, m, p -> { percent = p; fire(); });
+                percent = 100;
+            } catch (Throwable e) {
+                error = cancel ? "" : String.valueOf(e.getMessage());
+                venista.app.diag.Diag.note("asr.download", String.valueOf(e));
+            } finally {
+                running = false;
+                fire();
+            }
+        }, "venista-asr-download");
+        t.start();
+    }
+
+    /** Downloads whatever is missing, blocking. Throws on failure; a half-finished file is never kept. */
+    static void ensure(Context c, String m, Progress p) throws Exception {
+        boolean needVad = !vad(c).isFile() || vad(c).length() < VAD_MIN;
+        if (needVad) fetch(BASE + "silero_vad.onnx.gz", vad(c), v -> { if (p != null) p.percent(v / 20); });
+        if (!asr(c, m).isFile() || asr(c, m).length() < MODEL_MIN)
+            fetch(BASE + m + ".tzf.gz", asr(c, m), v -> { if (p != null) p.percent(5 + v * 95 / 100); });
     }
 
     private static void fetch(String url, File target, Progress p) throws Exception {
@@ -55,6 +129,7 @@ final class AsrModels {
             final int[] last = {-1};
             InputStream raw = new java.io.FilterInputStream(con.getInputStream()) {
                 @Override public int read(byte[] b, int off, int len) throws java.io.IOException {
+                    if (cancel) throw new java.io.IOException("cancelled");
                     int n = super.read(b, off, len);
                     if (n > 0) {
                         read[0] += n;

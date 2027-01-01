@@ -83,30 +83,106 @@ public final class VoiceMessageConverter {
             }
             if (frames.isEmpty()) return null;
             long durationMs = f.containsKey(MediaFormat.KEY_DURATION) ? f.getLong(MediaFormat.KEY_DURATION) / 1000 : last / 1000;
-            // levels: one per 100 ms, from bytes per frame, scaled to the loudest stretch
-            int n = (int) Math.max(1, durationMs / 100);
-            float[] levels = new float[n];
-            for (long[] fr : frames) {
-                int k = (int) Math.min(n - 1, fr[0] / 100_000);
-                levels[k] += fr[1];
-            }
-            float max = 1;
-            for (float v : levels) max = Math.max(max, v);
-            float min = max;
-            for (float v : levels) if (v > 0) min = Math.min(min, v);
-            for (int i = 0; i < n; i++) levels[i] = levels[i] <= 0 ? 0 : Math.max(0f, Math.min(1f, (levels[i] - min * 0.8f) / (max - min * 0.8f)));
-            int[] bars = new int[waveformBars];
-            for (int b = 0; b < waveformBars; b++) {
-                int from = b * n / waveformBars, to = Math.max(from + 1, (b + 1) * n / waveformBars);
-                float peak = 0;
-                for (int i = from; i < to && i < n; i++) peak = Math.max(peak, levels[i]);
-                bars[b] = Math.round(peak * 100);
-            }
-            return new Result(file, durationMs, bars, levels);
+            return fromFrames(file, frames, durationMs, waveformBars);
         } catch (Throwable t) {
             return null;
         } finally {
             ex.release();
+        }
+    }
+
+
+    /** Result from the size of each compressed frame {timeUs, bytes}: louder audio takes more bytes. */
+    private static Result fromFrames(File file, java.util.List<long[]> frames, long durationMs, int waveformBars) {
+        int n = (int) Math.max(1, durationMs / 100);
+        float[] levels = new float[n];
+        for (long[] fr : frames) {
+            int k = (int) Math.min(n - 1, fr[0] / 100_000);
+            levels[k] += fr[1];
+        }
+        float max = 1;
+        for (float v : levels) max = Math.max(max, v);
+        float min = max;
+        for (float v : levels) if (v > 0) min = Math.min(min, v);
+        for (int i = 0; i < n; i++) levels[i] = levels[i] <= 0 ? 0 : Math.max(0f, Math.min(1f, (levels[i] - min * 0.8f) / (max - min * 0.8f)));
+        int[] bars = new int[waveformBars];
+        for (int b = 0; b < waveformBars; b++) {
+            int from = b * n / waveformBars, to = Math.max(from + 1, (b + 1) * n / waveformBars);
+            float peak = 0;
+            for (int i = from; i < to && i < n; i++) peak = Math.max(peak, levels[i]);
+            bars[b] = Math.round(peak * 100);
+        }
+        return new Result(file, durationMs, bars, levels);
+    }
+
+    /**
+     * The fast path. A source whose audio is already AAC-LC (m4a, mp4, a video, a voice note) is not
+     * decoded or re-encoded at all: its compressed frames are copied straight into the output
+     * container, which takes milliseconds whatever the length, and the waveform comes from the size
+     * of each frame. Returns null for anything else (mp3, ogg, opus, wav...); the caller then
+     * transcodes.
+     */
+    private static Result remux(Context context, Uri source, File outFile, long maxDurationMs, int waveformBars) {
+        MediaExtractor ex = new MediaExtractor();
+        MediaMuxer mux = null;
+        boolean started = false, ok = false;
+        try {
+            ex.setDataSource(context, source, null);
+            int track = -1;
+            MediaFormat f = null;
+            for (int i = 0; i < ex.getTrackCount(); i++) {
+                MediaFormat tf = ex.getTrackFormat(i);
+                String mime = tf.getString(MediaFormat.KEY_MIME);
+                if (mime != null && mime.startsWith("audio/")) {
+                    if (!AAC.equals(mime)) return null;
+                    track = i;
+                    f = tf;
+                    break;
+                }
+            }
+            if (track < 0) return null;
+            if (f.containsKey(MediaFormat.KEY_AAC_PROFILE)
+                    && f.getInteger(MediaFormat.KEY_AAC_PROFILE) != MediaCodecInfo.CodecProfileLevel.AACObjectLC) return null;
+            ex.selectTrack(track);
+            mux = new MediaMuxer(outFile.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+            int out = mux.addTrack(f);
+            mux.start();
+            started = true;
+            ByteBuffer buf = ByteBuffer.allocate(Math.max(64 * 1024,
+                    f.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE) ? f.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) : 0));
+            MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+            java.util.ArrayList<long[]> frames = new java.util.ArrayList<>();
+            long first = -1, last = 0;
+            final long limitUs = maxDurationMs <= 0 ? Long.MAX_VALUE : maxDurationMs * 1000L;
+            while (true) {
+                buf.clear();
+                int n = ex.readSampleData(buf, 0);
+                if (n < 0) break;
+                long t = ex.getSampleTime();
+                if (first < 0) first = t;
+                t -= first;
+                if (t > limitUs) break;
+                info.set(0, n, t, (ex.getSampleFlags() & MediaExtractor.SAMPLE_FLAG_SYNC) != 0 ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0);
+                mux.writeSampleData(out, buf, info);
+                frames.add(new long[]{t, n});
+                last = t;
+                ex.advance();
+                if (Thread.interrupted()) throw new IOException("Conversion interrupted");
+            }
+            if (frames.isEmpty()) return null;
+            long durationMs = (last + 23_220L) / 1000L; // one more AAC frame (1024 samples at 44.1 kHz)
+            mux.stop();
+            started = false;
+            ok = true;
+            return fromFrames(outFile, frames, durationMs, waveformBars);
+        } catch (Throwable t) {
+            venista.app.diag.Diag.note("voice.remux", "falling back to transcoding: " + t);
+            return null;
+        } finally {
+            try { if (mux != null && started) mux.stop(); } catch (Throwable ignored) { }
+            try { if (mux != null) mux.release(); } catch (Throwable ignored) { }
+            try { ex.release(); } catch (Throwable ignored) { }
+            if (!ok && outFile.exists()) outFile.delete();
         }
     }
 
@@ -149,6 +225,14 @@ public final class VoiceMessageConverter {
             throw new IOException("Cannot create " + outDir);
         }
         File outFile = new File(outDir, "ifl_voice_" + System.currentTimeMillis() + "_voice_message.mp4");
+
+        long fastStart = android.os.SystemClock.elapsedRealtime();
+        Result fast = remux(context, source, outFile, maxDurationMs, waveformBars);
+        if (fast != null) {
+            venista.app.diag.Diag.note("voice.remux", fast.durationMs + " ms of audio copied in "
+                    + (android.os.SystemClock.elapsedRealtime() - fastStart) + " ms");
+            return fast;
+        }
 
         MediaExtractor extractor = new MediaExtractor();
         MediaCodec decoder = null;

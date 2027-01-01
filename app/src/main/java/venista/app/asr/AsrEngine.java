@@ -35,6 +35,19 @@ public final class AsrEngine {
 
     public interface Ui { void state(int state); }
 
+    /**
+     * Where the words go. An ordinary EditText, or a Jetpack Compose text field (Instagram's chat
+     * composer) written through its accessibility "set text" action.
+     */
+    public interface Sink {
+        /** Main thread, once, before any words: remember where they start. */
+        void begin();
+        /** Main thread: the whole dictated stretch so far (final words, then the still-open ones). */
+        void set(String done, String open);
+        /** False once the field is gone; the dictation then stops by itself. */
+        boolean alive();
+    }
+
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "venista-asr");
@@ -42,8 +55,6 @@ public final class AsrEngine {
         return t;
     });
     private static final int REQ_MIC = 7741;
-    private static final long MAX_MS = 180_000L;
-    private static final long UNLOAD_MS = 45_000L;
 
     private static volatile boolean running, stopReq;
     private static long models;
@@ -54,8 +65,16 @@ public final class AsrEngine {
 
     public static boolean active() { return running; }
 
+    /** Stops the running dictation (its last words are still typed in). */
+    public static void stop() { stopReq = true; }
+
     /** Tap on the microphone button: starts dictating into {@code field}, or stops. */
     public static void toggle(Activity a, EditText field, Ui ui) {
+        toggle(a, new EditSink(field), ui);
+    }
+
+    /** Same, into any sink. */
+    public static void toggle(Activity a, Sink sink, Ui ui) {
         if (running) {
             stopReq = true;
             return;
@@ -70,10 +89,10 @@ public final class AsrEngine {
         MAIN.removeCallbacks(UNLOAD);
         post(ui, LOADING);
         final Context app = a.getApplicationContext();
-        WORKER.execute(() -> run(a, app, field, ui));
+        WORKER.execute(() -> run(a, app, sink, ui));
     }
 
-    private static void run(Activity a, Context app, EditText field, Ui ui) {
+    private static void run(Activity a, Context app, Sink sink, Ui ui) {
         long session = 0;
         AudioRecord rec = null;
         try {
@@ -81,9 +100,13 @@ public final class AsrEngine {
                 toast(app, "محرك التعرف على الصوت غير موجود بهالنسخة");
                 return;
             }
-            String lang = Asr.lang(app);
-            String key = AsrModels.modelFor(lang);
+            String lang = Asr.code(app);
+            String key = AsrModels.modelFor(Asr.lang(app));
             if (!AsrModels.ready(app, key)) {
+                if (AsrModels.downloading()) {
+                    toast(app, "النموذج قاعد يتنزّل من الإعدادات، انتظر يخلص");
+                    return;
+                }
                 toast(app, "أول مرة: أنزّل نموذج الصوت (~30 ميغا)، انتظر شوية…");
                 final int[] shown = {0};
                 AsrModels.ensure(app, key, p -> {
@@ -107,10 +130,10 @@ public final class AsrEngine {
                 modelKey = key;
                 Native.tune(models);
             }
-            session = Native.sessionNew(models, lang);
+            session = Native.sessionNew(models, lang, Asr.beam(app));
             if (session == 0) {
                 String first = Native.lang(models, 0);
-                if (first != null) session = Native.sessionNew(models, first);
+                if (first != null) session = Native.sessionNew(models, first, Asr.beam(app));
             }
             if (session == 0) {
                 Diag.note("asr.session", Native.error());
@@ -124,13 +147,14 @@ public final class AsrEngine {
                 toast(app, "المايك مشغول أو ما اشتغل");
                 return;
             }
-            final Region region = new Region(field);
+            final Region region = new Region(sink);
             MAIN.post(region::begin);
             rec.startRecording();
             post(ui, LISTENING);
             float[] buf = new float[1600];
             long t0 = System.currentTimeMillis();
-            while (!stopReq && field.isAttachedToWindow() && System.currentTimeMillis() - t0 < MAX_MS) {
+            final long maxMs = Asr.maxSeconds(app) * 1000L;
+            while (!stopReq && sink.alive() && System.currentTimeMillis() - t0 < maxMs) {
                 int n = rec.read(buf, 0, buf.length, AudioRecord.READ_BLOCKING);
                 if (n <= 0) break;
                 handle(region, Native.push(session, buf, n));
@@ -146,7 +170,7 @@ public final class AsrEngine {
             running = false;
             stopReq = false;
             post(ui, IDLE);
-            MAIN.postDelayed(UNLOAD, UNLOAD_MS);
+            MAIN.postDelayed(UNLOAD, Asr.keepSeconds(app) * 1000L);
         }
     }
 
@@ -218,17 +242,30 @@ public final class AsrEngine {
         MAIN.post(() -> Toast.makeText(c, text, Toast.LENGTH_SHORT).show());
     }
 
-    /** The stretch of the text field the dictation owns: rewritten as the recognizer revises it. */
+    /** The stretch of the text the dictation owns: rewritten as the recognizer revises it. */
     private static final class Region {
-        final EditText field;
+        final Sink sink;
         final List<String> committed = new ArrayList<>();
         volatile String partial = "";
+
+        Region(Sink s) { sink = s; }
+
+        void begin() { sink.begin(); }
+
+        void set(String done, String open) { sink.set(done, open); }
+    }
+
+    /** A plain Android text field. */
+    private static final class EditSink implements Sink {
+        final EditText field;
         int start, len;
         String lead = "";
 
-        Region(EditText f) { field = f; }
+        EditSink(EditText f) { field = f; }
 
-        void begin() {
+        @Override public boolean alive() { return field.isAttachedToWindow(); }
+
+        @Override public void begin() {
             Editable e = field.getText();
             if (e == null) return;
             int sel = Math.max(0, field.getSelectionEnd());
@@ -237,7 +274,7 @@ public final class AsrEngine {
             lead = start > 0 && !Character.isWhitespace(e.charAt(start - 1)) ? " " : "";
         }
 
-        void set(String done, String open) {
+        @Override public void set(String done, String open) {
             Editable e = field.getText();
             if (e == null) return;
             String text = done;

@@ -44,6 +44,9 @@ import venista.app.activity.ifl_a_voice_picker;
 import venista.app.diag.Diag;
 import venista.app.media.DmMedia;
 import venista.app.voice.VoiceBridge;
+import venista.app.asr.Asr;
+import venista.app.asr.AsrEngine;
+import venista.app.asr.T;
 import venista.app.voice.VoiceJob;
 
 /**
@@ -72,6 +75,8 @@ public final class ChatLayer {
     private final ImageView trash;
     private final venista.app.dm.ChatTrash.Icon trashIcon = new venista.app.dm.ChatTrash.Icon();
     private final LinearLayout converting;
+    private final LinearLayout listening;
+    private TextView listeningText;
     private final View mic;
     private final WeakHashMap<View, Object[]> painted = new WeakHashMap<>();
     private View micTarget;
@@ -84,6 +89,7 @@ public final class ChatLayer {
     private final Rect composerWas = new Rect();
     private final Rect composerNow = new Rect();
     private ComposeNodes.Node micNode;
+    private int dictating = AsrEngine.IDLE;
 
     public static void start(Application application) {
         if (installed) return;
@@ -126,9 +132,10 @@ public final class ChatLayer {
         layer.setTag("ifl_layer");
         layer.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         ((ViewGroup) a.getWindow().getDecorView()).addView(layer, new FrameLayout.LayoutParams(-1, -1));
-        file = button(Icons.voiceFile(), R.string.ifl_voice_tile_title, v -> openPicker());
+        file = button(Icons.voiceFile(), R.string.ifl_voice_tile_title, v -> menu());
         trash = button(trashIcon, R.string.ifl_trash_title, v -> venista.app.dm.ChatTrash.show(activity, chat));
         converting = pill();
+        listening = listenPill();
         mic = new View(a);
         mic.setOnTouchListener(new Gesture());
         mic.setVisibility(View.GONE);
@@ -171,6 +178,25 @@ public final class ChatLayer {
         p.addView(text);
         p.setElevation(dp(6));
         p.setVisibility(View.GONE);
+        layer.addView(p, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT));
+        return p;
+    }
+
+    /** "Listening" notice of the dictation; a tap on it ends the dictation. */
+    private LinearLayout listenPill() {
+        LinearLayout p = new LinearLayout(activity);
+        p.setGravity(Gravity.CENTER_VERTICAL);
+        p.setPadding(dp(12), dp(6), dp(12), dp(6));
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(0xF0E5484D);
+        shape.setCornerRadius(dp(20));
+        p.setBackground(shape);
+        listeningText = new TextView(activity);
+        listeningText.setTextColor(0xFFFFFFFF);
+        p.addView(listeningText);
+        p.setElevation(dp(6));
+        p.setVisibility(View.GONE);
+        p.setOnClickListener(v -> AsrEngine.stop());
         layer.addView(p, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT));
         return p;
     }
@@ -232,6 +258,7 @@ public final class ChatLayer {
         file.setVisibility(View.GONE);
         trash.setVisibility(View.GONE);
         converting.setVisibility(View.GONE);
+        listening.setVisibility(View.GONE);
         mic.setVisibility(View.GONE);
     }
 
@@ -285,6 +312,12 @@ public final class ChatLayer {
         }
         if (VoiceJob.isConverting()) put(converting, dp(96), at[1] - dp(40));
         else converting.setVisibility(View.GONE);
+        if (dictating != AsrEngine.IDLE) {
+            listeningText.setText(dictating == AsrEngine.LOADING
+                    ? T.t(activity, "جاري تجهيز الإملاء…", "Getting ready…")
+                    : T.t(activity, "🎙 أسمعك… اضغط للإيقاف", "🎙 Listening… tap to stop"));
+            put(listening, dp(96), at[1] - dp(40));
+        } else listening.setVisibility(View.GONE);
         // the chat's own full-screen background (behind the header, messages and composer);
         // the message list alone covered only part of the chat
         View back = byName("thread_background_view");
@@ -546,13 +579,51 @@ public final class ChatLayer {
     }
 
     private void menu() {
-        String[] items = {Txt.s(R.string.ifl_mic_record), Txt.s(R.string.ifl_voice_tile_title)};
+        final boolean dictation = Asr.enabled(activity);
+        String[] items = dictation
+                ? new String[]{Txt.s(R.string.ifl_mic_record), Txt.s(R.string.ifl_voice_tile_title),
+                        AsrEngine.active() ? T.t(activity, "إيقاف الإملاء الصوتي", "Stop dictation")
+                                : T.t(activity, "إملاء صوتي (تحويل الكلام لنص)", "Dictate (speech to text)"),
+                        T.t(activity, "إعدادات الإملاء", "Dictation settings")}
+                : new String[]{Txt.s(R.string.ifl_mic_record), Txt.s(R.string.ifl_voice_tile_title)};
         new AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setItems(items, (d, which) -> {
                     if (which == 1) openPicker();
+                    else if (which == 2) dictate();
+                    else if (which == 3) activity.startActivity(new Intent(activity, venista.app.activity.ifl_a_asr.class));
                     else handler.postDelayed(this::tapMic, 150);
                 })
                 .show();
+    }
+
+    /** Speech to text into the chat's own message box (a Compose field, typed through its accessibility action). */
+    private void dictate() {
+        if (AsrEngine.active()) { AsrEngine.stop(); return; }
+        final View composer = byName("message_composer_bar");
+        final View host = ComposeNodes.host(composer);
+        ComposeNodes.Node field = null;
+        for (ComposeNodes.Node n : ComposeNodes.read(composer)) {
+            if (n.editable && (field == null || n.bounds.width() > field.bounds.width())) field = n;
+        }
+        if (host == null || field == null) {
+            Toast.makeText(activity, T.t(activity, "ما لكيت حقل الكتابة", "Could not find the message box"), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final int id = field.id;
+        AsrEngine.toggle(activity, new AsrEngine.Sink() {
+            String base = "", lead = "";
+            @Override public void begin() {
+                base = ComposeNodes.textOf(host, id);
+                lead = !base.isEmpty() && !Character.isWhitespace(base.charAt(base.length() - 1)) ? " " : "";
+            }
+            @Override public void set(String done, String open) {
+                String text = done;
+                if (!open.isEmpty()) text = text.isEmpty() ? open : text + " " + open;
+                if (!text.isEmpty()) text = lead + text;
+                ComposeNodes.setText(host, id, base + text);
+            }
+            @Override public boolean alive() { return host.isAttachedToWindow(); }
+        }, state -> dictating = state);
     }
 
     private void tapMic() {

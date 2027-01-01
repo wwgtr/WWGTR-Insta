@@ -49,7 +49,7 @@ final class Native {
     static native void tune(long models);
     static native String lang(long models, int i);
     static native void free(long models);
-    static native long sessionNew(long models, String lang);
+    static native long sessionNew(long models, String lang, int beam);
     static native byte[] push(long session, float[] pcm, int n);
     static native byte[] finish(long session);
     static native void sessionFree(long session);

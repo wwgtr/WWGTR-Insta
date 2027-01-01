@@ -22,6 +22,10 @@ public final class ComposeNodes {
         public String text = "";
         public String desc = "";
         public boolean clickable;
+        /** A text field (Compose marks the ones that take typing as editable). */
+        public boolean editable;
+        /** The text shown is only the empty field's placeholder ("Message..."). */
+        public boolean hint;
         /** Compose's virtual id for this node: lets one node be looked up again cheaply. */
         public int id;
     }
@@ -64,6 +68,33 @@ public final class ComposeNodes {
             return sb.toString();
         } catch (Throwable t) {
             return "";
+        }
+    }
+
+    /** What a text field holds right now ("" while it only shows its placeholder). Main thread. */
+    public static String textOf(View host, int id) {
+        try {
+            AccessibilityNodeProvider provider = host == null ? null : host.getAccessibilityNodeProvider();
+            AccessibilityNodeInfo info = provider == null ? null : provider.createAccessibilityNodeInfo(id);
+            if (info == null || info.getText() == null) return "";
+            if (android.os.Build.VERSION.SDK_INT >= 26 && info.isShowingHintText()) return "";
+            return info.getText().toString();
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /** Types {@code text} into a Compose text field in place of what it holds. Main thread. */
+    public static boolean setText(View host, int id, String text) {
+        try {
+            AccessibilityNodeProvider provider = host == null ? null : host.getAccessibilityNodeProvider();
+            if (provider == null) return false;
+            android.os.Bundle args = new android.os.Bundle();
+            args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+            return provider.performAction(id, AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+        } catch (Throwable t) {
+            venista.app.diag.Diag.note("compose.settext", String.valueOf(t));
+            return false;
         }
     }
 
@@ -140,6 +171,8 @@ public final class ComposeNodes {
             if (info.getText() != null) n.text = info.getText().toString();
             if (info.getContentDescription() != null) n.desc = info.getContentDescription().toString();
             n.clickable = info.isClickable();
+            n.editable = info.isEditable();
+            n.hint = android.os.Build.VERSION.SDK_INT >= 26 && info.isShowingHintText();
             n.id = id;
             out.add(n);
         }

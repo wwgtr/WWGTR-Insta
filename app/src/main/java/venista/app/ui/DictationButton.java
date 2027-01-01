@@ -34,7 +34,7 @@ public final class DictationButton extends Overlay {
     }
 
     @Override protected boolean enabled(Activity a) {
-        return Asr.enabled(a);
+        return Asr.enabled(a) && Asr.fieldButton(a);
     }
 
     @Override protected int sizeDp() {
