@@ -943,6 +943,10 @@
             <public name="ifl_typing_off" type="string"/>
             <public name="ifl_typing_on" type="string"/>
             <public name="ifl_ui_admin" type="string"/>
+            <public name="ifl_ui_asr" type="string"/>
+            <public name="ifl_ui_asr_d" type="string"/>
+            <public name="ifl_ui_asr_lang" type="string"/>
+            <public name="ifl_ui_asr_lang_d" type="string"/>
             <public name="ifl_ui_autoplay" type="string"/>
             <public name="ifl_ui_badge" type="string"/>
             <public name="ifl_ui_badge_d" type="string"/>
@@ -1704,6 +1708,10 @@
             <string name="ifl_typing_off">Hide typing indicator: OFF (tap to turn on)</string>
             <string name="ifl_typing_on">Hide typing indicator: ON (tap to turn off)</string>
             <string name="ifl_ui_admin">Admin dashboard</string>
+            <string name="ifl_ui_asr">Voice dictation</string>
+            <string name="ifl_ui_asr_d">A microphone button over any text field (comments, captions, messages, bio): tap and talk, the words are typed in. Works offline after a one-time model download (~30 MB).</string>
+            <string name="ifl_ui_asr_lang">Dictation language</string>
+            <string name="ifl_ui_asr_lang_d">Tap to switch between Arabic and English (each has its own model).</string>
             <string name="ifl_ui_autoplay">Stop video autoplay</string>
             <string name="ifl_ui_badge">Verified badge on my account</string>
             <string name="ifl_ui_badge_d">Shows the blue badge on your own account, only on this phone. Restart Instagram after switching.</string>
