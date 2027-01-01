@@ -121,6 +121,15 @@ public class ifl_a_menu extends AppCompatActivity {
         feature(s, Features.DM_MEDIA_SAVE, R.string.ifl_ui_dm_media, R.string.ifl_ui_dm_media, R.string.ifl_ui_dm_media_d);
         feature(s, Features.DM_FULL_DATES, R.string.ifl_seen_on, R.string.ifl_ui_dates, R.string.ifl_ui_dates_d);
         feature(s, Features.VISIT_LOG, R.string.ifl_ui_visits, R.string.ifl_ui_visits, R.string.ifl_ui_visits_d);
+        s.toggle(Icons.of(this, R.string.ifl_voice_tile_title), R.string.ifl_ui_asr, R.string.ifl_ui_asr_d, new MenuView.Toggle() {
+            @Override public boolean get() { return venista.app.asr.Asr.enabled(ifl_a_menu.this); }
+            @Override public void set(boolean on) { venista.app.asr.Asr.setEnabled(ifl_a_menu.this, on); }
+        });
+        s.action(Icons.of(this, R.string.ifl_voice_tile_title), R.string.ifl_ui_asr_lang, R.string.ifl_ui_asr_lang_d, () -> {
+            boolean en = "en".equals(venista.app.asr.Asr.lang(ifl_a_menu.this));
+            venista.app.asr.Asr.setLang(ifl_a_menu.this, en ? "ar" : "en");
+            Toast.makeText(ifl_a_menu.this, en ? "العربي" : "English", Toast.LENGTH_SHORT).show();
+        });
     }
 
     private void addDownloads(MenuView menu) {

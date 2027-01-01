@@ -209,6 +209,39 @@ jobs:
             exit 1
           fi
 
+      # On-device speech recognition (tinyasr, Apache-2.0): built from source for this APK's
+      # architecture and shipped as an asset (loaded from the app's files at run time, so it does
+      # not depend on how the APK stores native libraries).
+      - name: Build speech engine (tinyasr)
+        if: ${{ steps.prep.outputs.ready == 'true' }}
+        env:
+          CACHE_KEY: ${{ inputs.cache_key }}
+          TINYASR_COMMIT: c2e03f26442ab2e4b9e14c3919a85eede2f86d84
+        run: |
+          set -euo pipefail
+          case "$CACHE_KEY" in
+            *arm32*|*armeabi*|*v7a*) TRIPLE=armv7-linux-androideabi; CC_TRIPLE=armv7a-linux-androideabi ;;
+            *) TRIPLE=aarch64-linux-android; CC_TRIPLE=aarch64-linux-android ;;
+          esac
+          NDK_VER=27.2.12479018
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VER" > /dev/null || sdkmanager "ndk;$NDK_VER" > /dev/null
+          BIN="$ANDROID_SDK_ROOT/ndk/$NDK_VER/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          ls "$BIN" | grep -c clang
+          rustup update stable --no-self-update
+          rustup target add "$TRIPLE"
+          git clone -q https://github.com/dkaraush/tinyasr asr-src
+          git -C asr-src checkout -q "$TINYASR_COMMIT"
+          T=$(echo "$TRIPLE" | tr 'a-z-' 'A-Z_')
+          export "CARGO_TARGET_${T}_LINKER=$BIN/${CC_TRIPLE}26-clang"
+          (cd asr-src && cargo build --release --features c-api --target "$TRIPLE")
+          "$BIN/${CC_TRIPLE}26-clang" -shared -fPIC -O2 -Wl,-z,max-page-size=16384 -Wl,--gc-sections \
+            -I asr-src/include native/asr/asr_jni.c "asr-src/target/$TRIPLE/release/libtinyasr.a" \
+            -llog -lm -ldl -o libvenistaasr.so
+          "$BIN/llvm-strip" --strip-unneeded libvenistaasr.so
+          ls -la libvenistaasr.so
+          mkdir -p .output/instagram/sources/assets/venista
+          cp libvenistaasr.so .output/instagram/sources/assets/venista/asr.so
+
       - name: Build patched APK
         if: ${{ steps.prep.outputs.ready == 'true' }}
         working-directory: .output

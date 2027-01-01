@@ -395,6 +395,10 @@
     <string name="ifl_fonts_lib_title">Downloaded fonts &amp; emoji</string>
     <string name="ifl_fonts_lib_short">Your downloaded fonts: apply, export or delete</string>
     <string name="ifl_ui_font_d">Choose a .ttf or .otf file</string>
+    <string name="ifl_ui_asr">Voice dictation</string>
+    <string name="ifl_ui_asr_d">A microphone button over any text field (comments, captions, messages, bio): tap and talk, the words are typed in. Works offline after a one-time model download (~30 MB).</string>
+    <string name="ifl_ui_asr_lang">Dictation language</string>
+    <string name="ifl_ui_asr_lang_d">Tap to switch between Arabic and English (each has its own model).</string>
     <string name="ifl_ui_font_ar_set">Arabic font (custom)</string>
     <string name="ifl_ui_font_ar">Arabic font</string>
     <string name="ifl_ui_font_latin">English font</string>
