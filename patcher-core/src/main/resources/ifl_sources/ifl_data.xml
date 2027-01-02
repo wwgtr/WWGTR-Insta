@@ -1476,7 +1476,7 @@
             <string name="ifl_font_reset">Reset font and emoji to Instagram defaults</string>
             <string name="ifl_font_tile">App font: tap to choose a font file</string>
             <string name="ifl_font_tile_set">App font: custom font in use (tap to change)</string>
-            <string name="ifl_font_too_big">This font file is too large (limit 40 MB).</string>
+            <string name="ifl_font_too_big">This font file is too large (over 1 GB).</string>
             <string name="ifl_font_was_reset">Font and emoji reset.</string>
             <string name="ifl_fonts_lib_short">Your downloaded fonts: apply, export or delete</string>
             <string name="ifl_fonts_lib_title">Downloaded fonts &amp; emoji</string>
