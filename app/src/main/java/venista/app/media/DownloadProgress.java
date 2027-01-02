@@ -38,7 +38,8 @@ public final class DownloadProgress {
         long lastPost, bytes;
         final long started = System.currentTimeMillis();
         final StringBuilder steps = new StringBuilder();
-        String url, saved;
+        String url, saved, mime;
+        android.net.Uri uri;
         Job(Context app, int id, String title) { this.app = app; this.id = id; this.title = title; }
     }
 
@@ -67,6 +68,14 @@ public final class DownloadProgress {
     static void source(String url) {
         Job j = CURRENT.get();
         if (j != null && j.url == null) j.url = url;
+    }
+
+    /** What was saved and how to open it, so the finished notification can show a preview. */
+    static void preview(android.net.Uri uri, String mime) {
+        Job j = CURRENT.get();
+        if (j == null) return;
+        j.uri = uri;
+        j.mime = mime;
     }
 
     static void saved(String where, long size) {
@@ -117,6 +126,7 @@ public final class DownloadProgress {
                     .setOnlyAlertOnce(true);
             if (finished) {
                 b.setContentText(text).setAutoCancel(true).setOngoing(false);
+                if (j.uri != null && !j.cancelled && text != null && text.equals(Txt.s(R.string.ifl_dl_done))) decorate(b, j);
             } else {
                 int pct = total > 0 ? (int) (done * 100 / total) : 0;
                 b.setOngoing(true)
@@ -128,6 +138,22 @@ public final class DownloadProgress {
             }
             nm.notify("ifl_dl", j.id, b.build());
         } catch (Throwable ignored) { }
+    }
+
+    /** Finished download: a picture of what was saved, and a tap that opens it. */
+    private static void decorate(Notification.Builder b, Job j) {
+        try {
+            Intent view = new Intent(Intent.ACTION_VIEW).setDataAndType(j.uri, j.mime == null ? "*/*" : j.mime)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            b.setContentIntent(PendingIntent.getActivity(j.app, j.id, view, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+            if (Build.VERSION.SDK_INT < 29) return;
+            android.graphics.Bitmap bmp = j.app.getContentResolver().loadThumbnail(j.uri, new android.util.Size(720, 405), null);
+            if (bmp == null) return;
+            b.setLargeIcon(bmp);
+            b.setStyle(new Notification.BigPictureStyle().bigPicture(bmp).bigLargeIcon((android.graphics.Bitmap) null));
+        } catch (Throwable t) {
+            venista.app.diag.Diag.note("download.preview", String.valueOf(t));
+        }
     }
 
     private static String mb(long bytes) {

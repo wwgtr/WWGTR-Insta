@@ -723,6 +723,7 @@ public final class UrlDownloader {
                 throw e;
             }
             DownloadProgress.saved(rel + "/" + name, file.length());
+            DownloadProgress.preview(uri, mime);
             return rel + "/" + name;
         }
         File dir = app.getExternalFilesDir(root.equals("Pictures") ? Environment.DIRECTORY_PICTURES
