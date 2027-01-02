@@ -295,17 +295,15 @@ public final class MenuView extends ScrollView {
 
         public Row toggle(Drawable icon, int titleRes, int descRes, Toggle toggle) {
             Row row = new Row(icon, titleRes, descRes);
-            Switch sw = new Switch(getContext());
-            sw.setChecked(toggle.get());
-            sw.setClickable(false);
-            sw.setFocusable(false);
-            int[][] states = {{android.R.attr.state_checked}, {}};
-            sw.setThumbTintList(new ColorStateList(states, new int[]{Color.parseColor("#8B5CF6"), Color.parseColor("#C9CDD4")}));
-            sw.setTrackTintList(new ColorStateList(states, new int[]{Color.parseColor("#808B5CF6"), Color.parseColor("#806B7280")}));
+            final venista.app.glass.LiquidToggle sw = new venista.app.glass.LiquidToggle(getContext());
+            sw.setAccent(Color.parseColor("#8B5CF6"));
+            sw.setOn(toggle.get());
+            sw.setListener(on -> { toggle.set(on); Icons.pop(row.icon); });
             row.view.addView(sw);
             row.view.setOnClickListener(v -> {
-                toggle.set(!toggle.get());
-                sw.setChecked(toggle.get());
+                boolean next = !toggle.get();
+                toggle.set(next);
+                sw.setOn(next);
                 Icons.pop(row.icon);
             });
             return add(row);

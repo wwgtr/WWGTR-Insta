@@ -10,12 +10,10 @@ import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -36,7 +34,7 @@ public class ifl_a_asr extends Activity {
 
     private LinearLayout root;
     private EditText trial;
-    private Button trialButton;
+    private TextView trialButton;
 
     @Override protected void onCreate(Bundle b) {
         setTheme(android.R.style.Theme_DeviceDefault_NoActionBar);
@@ -68,6 +66,7 @@ public class ifl_a_asr extends Activity {
         // keep what was typed in the trial box across redraws
         String typed = trial == null ? "" : trial.getText().toString();
         root.removeAllViews();
+        glass.clear();
         root.addView(text(t("الإملاء الصوتي", "Voice dictation"), 24, Color.WHITE, true));
         TextView d = text(t("يحوّل كلامك لنص بدون إنترنت (بعد تنزيل النموذج). يشتغل بزر المايك بالخاص وبكل حقول الكتابة.",
                 "Turns speech into text offline (after the model is downloaded). Works from the chat's mic button and in every text field."), 13, LABEL, false);
@@ -94,7 +93,7 @@ public class ifl_a_asr extends Activity {
         // ---- speed / memory
         LinearLayout q = card();
         q.addView(choiceRow(t("الدقة والسرعة", "Speed / accuracy"), beamName(Asr.beam(this)), this::pickBeam));
-        q.addView(choiceRow(t("أطول إملاء", "Longest dictation"), Asr.maxSeconds(this) + t(" ثانية", " s"), this::pickMax));
+        q.addView(maxRow());
         q.addView(choiceRow(t("إبقاء النموذج بالذاكرة", "Keep model in memory"), keepName(Asr.keepSeconds(this)), this::pickKeep));
         root.addView(q, lp());
 
@@ -105,7 +104,7 @@ public class ifl_a_asr extends Activity {
                 14, granted ? GREEN : RED, false);
         m.addView(perm);
         if (!granted) {
-            Button allow = button(t("اسمح للمايك", "Allow microphone"), BLUE);
+            venista.app.glass.LiquidButton allow = button(t("اسمح للمايك", "Allow microphone"), BLUE);
             allow.setOnClickListener(v -> requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC));
             m.addView(allow, btnLp());
         }
@@ -126,6 +125,10 @@ public class ifl_a_asr extends Activity {
                         : state == AsrEngine.LOADING ? t("جاري التجهيز…", "Getting ready…") : t("إيقاف", "Stop"))));
         m.addView(trialButton, btnLp());
         root.addView(m, lp());
+        root.post(() -> {
+            View decor = getWindow().getDecorView();
+            for (venista.app.glass.LiquidButton l : glass) l.setBackdrop(venista.app.glass.GlassBackdrop.fromView(decor, l));
+        });
     }
 
     // ---- the model card with its progress bar ------------------------------------------------------
@@ -154,16 +157,17 @@ public class ifl_a_asr extends Activity {
         String err = AsrModels.lastError();
         if (!busy && !err.isEmpty() && !ready) c.addView(text(t("فشل التنزيل: ", "Download failed: ") + err, 13, RED, false));
         if (mine) {
-            Button cancel = button(t("إلغاء التنزيل", "Cancel download"), RED);
+            venista.app.glass.LiquidButton cancel = button(t("إلغاء التنزيل", "Cancel download"), RED);
             cancel.setOnClickListener(v -> AsrModels.cancel());
             c.addView(cancel, btnLp());
         } else if (!ready) {
-            Button get = button(t("تنزيل النموذج", "Download model"), BLUE);
+            venista.app.glass.LiquidButton get = button(t("تنزيل النموذج", "Download model"), BLUE);
             get.setEnabled(!busy);
+            get.setAlpha(busy ? 0.5f : 1f);
             get.setOnClickListener(v -> AsrModels.start(this, model));
             c.addView(get, btnLp());
         } else {
-            Button del = button(t("حذف النموذج", "Delete model"), RED);
+            venista.app.glass.LiquidButton del = button(t("حذف النموذج", "Delete model"), RED);
             del.setOnClickListener(v -> new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                     .setMessage(t("تحذف النموذج من الجهاز؟ تگدر تنزّله مرة ثانية.", "Delete the model from this phone? You can download it again."))
                     .setPositiveButton(t("احذف", "Delete"), (x, y) -> { AsrModels.delete(this, model); render(); })
@@ -216,6 +220,24 @@ public class ifl_a_asr extends Activity {
         return b <= 1 ? t("أسرع (أقل دقة)", "Fastest") : b <= 2 ? t("متوازن", "Balanced") : t("أدق (أبطأ شوي)", "Most accurate");
     }
 
+    private View maxRow() {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(0, dp(8), 0, dp(4));
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(text(t("أطول إملاء", "Longest dictation"), 15, Color.WHITE, false), new LinearLayout.LayoutParams(0, -2, 1f));
+        final TextView val = text(Asr.maxSeconds(this) + t(" ثانية", " s"), 14, BLUE, true);
+        top.addView(val);
+        col.addView(top);
+        venista.app.glass.LiquidSlider sl = new venista.app.glass.LiquidSlider(this);
+        sl.setRange(10, 600, 10);
+        sl.setValue(Asr.maxSeconds(this), false);
+        sl.setListener((v, user) -> { if (user) { Asr.setMaxSeconds(this, v); val.setText(v + t(" ثانية", " s")); } });
+        col.addView(sl, new LinearLayout.LayoutParams(-1, -2));
+        return col;
+    }
+
     private void pickMax() {
         final int[] v = {30, 60, 120, 180, 300, 600};
         String[] names = new String[v.length];
@@ -258,9 +280,10 @@ public class ifl_a_asr extends Activity {
         row.setPadding(0, dp(6), 0, dp(6));
         TextView l = text(label, 15, Color.WHITE, false);
         row.addView(l, new LinearLayout.LayoutParams(0, -2, 1f));
-        Switch s = new Switch(this);
-        s.setChecked(on);
-        s.setOnCheckedChangeListener((v, checked) -> cb.set(checked));
+        venista.app.glass.LiquidToggle s = new venista.app.glass.LiquidToggle(this);
+        s.setAccent(GREEN);
+        s.setOn(on);
+        s.setListener(cb::set);
         row.addView(s);
         return row;
     }
@@ -298,15 +321,14 @@ public class ifl_a_asr extends Activity {
         return l;
     }
 
-    private Button button(String label, int color) {
-        Button b = new Button(this);
+    private final java.util.List<venista.app.glass.LiquidButton> glass = new java.util.ArrayList<>();
+
+    private venista.app.glass.LiquidButton button(String label, int color) {
+        venista.app.glass.LiquidButton b = new venista.app.glass.LiquidButton(this);
         b.setText(label);
-        b.setTextColor(Color.WHITE);
-        b.setAllCaps(false);
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(color);
-        g.setCornerRadius(dp(12));
-        b.setBackground(g);
+        b.setGlassTint((color & 0x00FFFFFF) | 0xB0000000);
+        b.setMinHeight(dp(46));
+        glass.add(b);
         return b;
     }
 

@@ -110,26 +110,16 @@ public class ifl_a_fonts_repo extends Activity {
         sp2.bottomMargin = dp(8);
         list.addView(search, sp2);
 
-        // category chips: All / Fonts / Emoji
-        LinearLayout chipRow = new LinearLayout(this);
-        chipRow.setOrientation(LinearLayout.HORIZONTAL);
-        String[] labels = {"الكل", "خطوط", "إيموجي"};
-        chips = new android.widget.TextView[3];
-        for (int i = 0; i < 3; i++) {
-            final int k = i;
-            TextView chip = text(labels[i], 13, Color.WHITE, true);
-            chip.setGravity(Gravity.CENTER);
-            chip.setPadding(dp(14), dp(7), dp(14), dp(7));
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
-            cp.rightMargin = dp(8);
-            chip.setOnClickListener(v -> { filterKind = k; applyFilter(); });
-            chips[i] = chip;
-            chipRow.addView(chip, cp);
-        }
+        // category tabs: All / Fonts / Emoji, as liquid glass
+        final venista.app.glass.LiquidBottomTabs tabs = new venista.app.glass.LiquidBottomTabs(this);
+        tabs.setTabs(new String[]{"الكل", "خطوط", "إيموجي"}, filterKind);
+        tabs.setAccent(0xFF0095F6);
+        tabs.setListener(k -> { filterKind = k; applyFilter(); });
         LinearLayout.LayoutParams crp = new LinearLayout.LayoutParams(-1, -2);
         crp.bottomMargin = dp(10);
-        list.addView(chipRow, crp);
-        applyFilter(); // colour the chips
+        list.addView(tabs, crp);
+        tabs.post(() -> tabs.setBackdrop(venista.app.glass.GlassBackdrop.fromView(getWindow().getDecorView(), tabs)));
+        applyFilter();
 
         TextView loading = text(Txt.s(R.string.ifl_fonts_repo_loading), 14, LABEL, false);
         list.addView(loading);

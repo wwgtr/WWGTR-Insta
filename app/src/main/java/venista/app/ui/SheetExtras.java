@@ -31,6 +31,20 @@ final class SheetExtras {
     private static Kind shownFor;
     private static int shownY = Integer.MIN_VALUE;
     private static final Rect RECT = new Rect();
+    private static final java.util.List<venista.app.glass.LiquidButton> PILLS = new java.util.ArrayList<>();
+    private static boolean grabbing;
+
+    /** A picture of the screen behind the button row, for the glass to look through. */
+    private static void backdrop(Activity a, int y, int height) {
+        if (grabbing) return;
+        grabbing = true;
+        int w = a.getResources().getDisplayMetrics().widthPixels;
+        venista.app.glass.GlassBackdrop.captureWindow(a, new Rect(0, y, w, y + height), b -> {
+            grabbing = false;
+            for (venista.app.glass.LiquidButton l : PILLS) l.setBackdrop(b);
+        });
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> grabbing = false, 600);
+    }
 
     private SheetExtras() {}
 
@@ -77,11 +91,13 @@ final class SheetExtras {
                 shownY = y;
                 try {
                     popup.update(0, y, -1, -1);
+                    backdrop(a, y, height);
                 } catch (Throwable ignored) { }
             }
             return;
         }
         dismiss();
+        PILLS.clear();
         LinearLayout row = new LinearLayout(a);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER);
@@ -122,6 +138,7 @@ final class SheetExtras {
         shownY = y;
         try {
             popup.showAtLocation(a.getWindow().getDecorView(), Gravity.TOP | Gravity.START, 0, y);
+            backdrop(a, y, height);
             Diag.note("sheet.extras", "shown in " + kind + " menu");
         } catch (Throwable t) {
             popup = null;
@@ -131,17 +148,11 @@ final class SheetExtras {
     }
 
     private static TextView pill(Activity a, int label, Runnable action) {
-        TextView b = new TextView(a);
+        venista.app.glass.LiquidButton b = new venista.app.glass.LiquidButton(a);
         b.setText(Txt.s(label));
-        b.setTextColor(0xFFFFFFFF);
-        b.setTextSize(14);
-        b.setGravity(Gravity.CENTER);
-        b.setPadding(dp(a, 18), 0, dp(a, 18), 0);
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(TINT);
-        shape.setCornerRadius(dp(a, 22));
-        b.setBackground(shape);
+        b.setGlassTint((TINT & 0x00FFFFFF) | 0xA8000000);
         b.setElevation(dp(a, 6));
+        PILLS.add(b);
         b.setOnClickListener(v -> {
             venista.app.trace.Trace.event("ACT", "Venista button: " + Txt.s(label));
             Icons.pop(v);
