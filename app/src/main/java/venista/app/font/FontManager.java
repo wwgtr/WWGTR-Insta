@@ -44,7 +44,7 @@ import java.util.WeakHashMap;
  */
 public final class FontManager {
 
-    public static final long MAX_FONT_BYTES = 40L * 1024 * 1024;
+    public static final long MAX_FONT_BYTES = 1024L * 1024 * 1024;
 
     private static final String PREFS = "ifl_fonts";
     private static final String KEY_TEXT = "text";
@@ -78,7 +78,9 @@ public final class FontManager {
     public static void install(Application application) {
         try {
             app = application;
+            int strikes = guardAtStart();
             loadFiles();
+            if (anyFont()) guardOn(strikes + 1);
             Diag.note("font.installed", "yes");
             // build the combined font (the emoji file is large) off the main thread right away,
             // so the first screen does not wait for it and emoji show in the user's font at once
@@ -102,6 +104,40 @@ public final class FontManager {
         } catch (Throwable t) {
             broken = true;
         }
+    }
+
+    // ---- crash guard -----------------------------------------------------------------------------
+    // A font that is well formed enough to load but kills the process natively when drawn cannot be
+    // caught in Java. So while a font is being settled in, a strike is recorded and only cleared once
+    // the app has lived 12 seconds with it; a font that is still on strike 1 at the next start
+    // (the process died) is dropped before anything touches it.
+
+    private static final String KEY_STRIKES = "strikes";
+
+    private static void guardOn(int strikes) {
+        try { prefs().edit().putInt(KEY_STRIKES, strikes).commit(); } catch (Throwable ignored) { }
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+            try { prefs().edit().remove(KEY_STRIKES).apply(); } catch (Throwable ignored) { }
+        }, 12_000);
+    }
+
+    /** At start: forgets the fonts when the process died twice in a row right after starting with them. */
+    private static int guardAtStart() {
+        try {
+            int strikes = prefs().getInt(KEY_STRIKES, 0);
+            if (strikes >= 2) {
+                prefs().edit().clear().commit();
+                Diag.note("font.guard", "the app died right after starting with a font; the font was removed");
+                return 0;
+            }
+            return strikes;
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    private static boolean anyFontNow() {
+        return prefs().getString(KEY_TEXT, null) != null || prefs().getString(KEY_EMOJI, null) != null || prefs().getString(KEY_LATIN, null) != null;
     }
 
     private static SharedPreferences prefs() {
@@ -310,6 +346,7 @@ public final class FontManager {
         if (!tmp.renameTo(dest)) { tmp.delete(); return Result.ERROR; }
         prefs().edit().putString(emoji ? KEY_EMOJI : KEY_TEXT, dest.getAbsolutePath()).apply();
         broken = false;
+        guardOn(2);
         rebuild();
         return Result.OK;
     }
@@ -334,6 +371,7 @@ public final class FontManager {
         }
         prefs().edit().putString(emoji ? KEY_EMOJI : KEY_TEXT, dest.getAbsolutePath()).apply();
         broken = false;
+        guardOn(2);
         rebuild();
         return Result.OK;
     }
@@ -407,6 +445,7 @@ public final class FontManager {
         if (!tmp.renameTo(dest)) { tmp.delete(); return Result.ERROR; }
         prefs().edit().putString(KEY_LATIN, dest.getAbsolutePath()).apply();
         broken = false;
+        guardOn(2);
         rebuild();
         return Result.OK;
     }
